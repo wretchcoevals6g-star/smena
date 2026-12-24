@@ -44,7 +44,35 @@ words();
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 /* ---------- данные ---------- */
-const blank = () => ({ items: [], cur: '₴', goals: [], jars: [], fuel: null, km: {}, split: {}, full: {}, pay: null, car: null, odo: 0, cash: {}, saved: 0, role: '', svcs: [], rot: null, cars: [], carId: '', cur2: null, bills: [], debts: [], guide: { intro: false, steps: false, seen: [] }, timer: null, tip: true });
+// Курс Нацбанка и средние цены топлива: их раз в день кладёт рядом с приложением GitHub
+const FUELS = { a95: 1, a95p: 1, a92: 1, dt: 1, gas: 1 };
+const fuelName = k => ({ a95: tr('А-95'), a95p: tr('А-95+'), a92: tr('А-92'), dt: tr('ДТ'), gas: tr('Газ') })[k];
+function goodRates(d) {
+  if (!d || typeof d !== 'object' || !isDate(d.date)) return null;
+  const pick = (o, ok, max) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => ok(k) && v > 0 && v <= max).map(([k, v]) => [k, +v]));
+  return { date: d.date, cur: pick(d.cur, k => CURS.includes(k), 1e6), fuelDate: isDate(d.fuelDate) ? d.fuelDate : '', fuel: pick(d.fuel, k => Object.hasOwn(FUELS, k), 1e4), got: pos(d.got, 1e15) };
+}
+const autoRate = c => { const m = S.rates ? { ...S.rates.cur, '₴': 1 } : {}; return m[c] && m[S.cur] ? Math.round(m[c] / m[S.cur] * 1e4) / 1e4 : 0; };
+const autoFuel = k => S.cur === '₴' && S.rates && S.rates.fuel[k] || 0;
+function applyRates() {
+  if (S.cur2 && !S.cur2.own) S.cur2.rate = autoRate(S.cur2.c) || S.cur2.rate;
+  for (const j of S.jars) if (j.cur && j.cur !== S.cur && !j.own) j.rate = autoRate(j.cur) || j.rate;
+  const p = S.fuel && autoFuel(S.fauto);
+  if (p && p !== S.fuel.p) { S.fuel.p = p; const k = S.km[today()]; if (k) k.cost = kmCost(k.km); }
+}
+const rateText = (c, r) => T`1 ${c} = ${num(Math.round(r * 100) / 100)} ${S.cur}, Нацбанк, ${short3(S.rates.date)}`;
+async function loadRates() {
+  if (!site || S.rates && Date.now() - S.rates.got < 3 * 36e5 && S.rates.got <= Date.now()) return;
+  for (const u of ['https://raw.githubusercontent.com/wretchcoevals6g-star/smena/main/rates.json', 'rates.json']) {
+    try {
+      const a = await fetch(u, { cache: 'no-store' }); if (!a.ok) continue;
+      const d = goodRates({ ...await a.json(), got: Date.now() }); if (!d) continue;
+      if (!S.rates || d.date >= S.rates.date) { S.rates = d; save(); }
+      return;
+    } catch (e) { /* нет сети, остаётся прошлый курс */ }
+  }
+}
+const blank = () => ({ items: [], cur: '₴', goals: [], jars: [], fuel: null, km: {}, split: {}, full: {}, pay: null, car: null, odo: 0, cash: {}, saved: 0, role: '', svcs: [], rot: null, cars: [], carId: '', cur2: null, bills: [], debts: [], guide: { intro: false, steps: false, seen: [] }, timer: null, tip: true, rates: null, fauto: '' });
 const VTYPE = ['car', 'moto', 'other'];
 const HINTED = ['calendar', 'jars', 'goals', 'totals', 'pay', 'car'];
 const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s) && iso(parse(s)) === s;
@@ -71,7 +99,7 @@ function clean(d) {
   if (Array.isArray(d.jars)) for (const j of d.jars) {
     if (!j || !okId(j.id) || j.id === 'fuel' || o.jars.some(x => x.id === j.id)) continue;
     o.jars.push({ id: j.id, name: String(j.name || 'Банка').slice(0, 40), mode: j.mode === 'pct' ? 'pct' : 'auto', v: pos(j.v, 100), w: [1, 2, 3].includes(j.w) ? j.w : 2, have: Math.max(-1e9, Math.min(1e9, Number(j.have) || 0)), haveAt: isDate(j.haveAt) ? j.haveAt : '', cap: pos(j.cap, 1e9),
-      per: j.per === 'week' || j.per === 'month' || (j.per === 'date' && isDate(j.due) && j.cap > 0) ? j.per : '', day: Math.min(31, Math.round(pos(j.day, 31))), due: isDate(j.due) ? j.due : '', off: j.off === true, soft: j.soft === true && j.per === 'date', keep: 'keep' in j ? j.keep === true : /продукт|еда/i.test(j.name), cur: CURS.includes(j.cur) ? j.cur : '', rate: pos(j.rate, 1e6), goal: okId(j.goal) ? j.goal : '' });
+      per: j.per === 'week' || j.per === 'month' || (j.per === 'date' && isDate(j.due) && j.cap > 0) ? j.per : '', day: Math.min(31, Math.round(pos(j.day, 31))), due: isDate(j.due) ? j.due : '', off: j.off === true, soft: j.soft === true && j.per === 'date', keep: 'keep' in j ? j.keep === true : /продукт|еда/i.test(j.name), cur: CURS.includes(j.cur) ? j.cur : '', rate: pos(j.rate, 1e6), own: j.own === true, goal: okId(j.goal) ? j.goal : '' });
   }
   if (d.fuel && d.fuel.l > 0 && d.fuel.p > 0) o.fuel = { l: pos(d.fuel.l, 100), p: pos(d.fuel.p, 1e6) };
   for (const k in d.km || {}) if (isDate(k) && d.km[k]) o.km[k] = { km: pos(d.km[k].km, 5000), cost: pos(d.km[k].cost, 1e9) };
@@ -84,15 +112,16 @@ function clean(d) {
     id: newId(), date: e.date, type: ['out', 'save'].includes(e.type) ? e.type : 'in', goal: okId(e.goal) ? e.goal : '', jar: okId(e.jar) ? e.jar : '',
     sum: pos(e.sum, 1e9), min: Math.round(pos(e.min, 6000)),
     note: String(e.note || '').slice(0, 80), at: pos(e.at, 1e14),
-    ...(e.km > 0 ? { km: pos(e.km, 5000) } : {}), ...(e.svc ? { svc: String(e.svc).slice(0, 24), fee: pos(e.fee, 1e9) } : {}), ...(okId(e.from) ? { from: e.from } : {}), ...(e.cash > 0 && e.type !== 'save' ? { cash: Math.min(pos(e.cash, 1e9), pos(e.sum, 1e9)) } : {}), ...(Number.isInteger(e.st) && e.st >= 0 && e.st < 1440 ? { st: e.st, span: Math.round(pos(e.span, 6000)) } : {}),
+    ...(e.km > 0 ? { km: pos(e.km, 5000) } : {}), ...(e.svc ? { svc: String(e.svc).slice(0, 24), fee: pos(e.fee, 1e9) } : {}), ...(okId(e.from) ? { from: e.from } : {}), ...(e.cash > 0 && e.type !== 'save' ? { cash: e.type === 'in' ? pos(e.cash, 1e9) : Math.min(pos(e.cash, 1e9), pos(e.sum, 1e9)) } : {}), ...(Number.isInteger(e.st) && e.st >= 0 && e.st < 1440 ? { st: e.st, span: Math.round(pos(e.span, 6000)) } : {}),
     ...(okId(e.debt) ? { debt: e.debt } : {}), ...(okId(e.bill) && isDate(e.was) ? { bill: e.bill, was: e.was, cut: pos(e.cut, 1e9), wsum: pos(e.wsum, 1e9), fill: pos(e.fill, 1e9) } : {}), ...(e.next > 0 ? { next: Math.round(pos(e.next, 999999)) } : {}),
     ...(e.type === 'out' && ['fuel', 'fix'].includes(e.kind) ? { kind: e.kind, l: pos(e.l, 1000), full: e.full === true, car: okId(e.car) ? e.car : 'car1', nextM: Math.round(pos(e.nextM, 240)), odo: Math.round(pos(e.odo, 9999999)), cat: FIX.includes(e.cat) ? e.cat : 'Другое', place: String(e.place || '').slice(0, 80) } : {})
   }));
   if (d.role in ROLES && typeof d.role === 'string') o.role = d.role;
-  if (Array.isArray(d.svcs)) o.svcs = d.svcs.filter(x => x && x.name).slice(0, 6).map(x => ({ name: String(x.name).slice(0, 24), pct: pos(x.pct, 90), wd: pos(x.wd, 90) }));
+  if (Array.isArray(d.svcs)) o.svcs = d.svcs.filter(x => x && x.name).slice(0, 6).map(x => ({ name: String(x.name).slice(0, 24) }));
   const w = d.rot;
   if (w && isDate(w.start)) { if (isDate(w.end) && w.end >= w.start) o.rot = { start: w.start, end: w.end }; else if (w.on >= 1 && w.off >= 1) o.rot = { start: w.start, on: Math.round(pos(w.on, 365)), off: Math.round(pos(w.off, 365)) }; }
-  if (d.cur2 && CURS.includes(d.cur2.c)) o.cur2 = { c: d.cur2.c, rate: pos(d.cur2.rate, 1e6) };
+  if (d.cur2 && CURS.includes(d.cur2.c)) o.cur2 = { c: d.cur2.c, rate: pos(d.cur2.rate, 1e6), own: d.cur2.own === true };
+  o.rates = goodRates(d.rates); o.fauto = Object.hasOwn(FUELS, d.fauto) ? d.fauto : '';
   for (const b of Array.isArray(d.bills) ? d.bills : []) if (b && okId(b.id) && isDate(b.due) && b.sum > 0 && !o.bills.some(x => x.id === b.id))
     o.bills.push({ id: b.id, name: String(b.name || '').slice(0, 40), sum: pos(b.sum, 1e9), per: BPER.some(x => x[0] === b.per) ? b.per : 'once', due: b.due, day: Math.min(31, Math.round(pos(b.day, 31))) || parse(b.due).getDate(), jar: okId(b.jar) ? b.jar : '', vary: b.vary === true, to: String(b.to || '').slice(0, 120), done: b.done === true });
   for (const x of Array.isArray(d.debts) ? d.debts : []) if (x && okId(x.id) && x.sum > 0 && !o.debts.some(y => y.id === x.id))
@@ -113,7 +142,7 @@ function clean(d) {
     o.cash[k] = q;
   }
   const t = d.timer;
-  if (t && t.start > 0 && t.start <= Date.now()) o.timer = { start: +t.start, off: Math.max(0, +t.off || 0), hold: +t.hold > 0 ? +t.hold : 0, odo: pos(t.odo, 9999999), own: pos(t.own, 9999999), pOdo: pos(t.pOdo, 9999999) };
+  if (t && t.start > 0 && t.start <= Date.now()) o.timer = { start: +t.start, off: Math.max(0, +t.off || 0), hold: +t.hold > 0 ? +t.hold : 0, odo: pos(t.odo, 9999999), own: pos(t.own, 9999999), pOdo: pos(t.pOdo, 9999999), cash: typeof t.cash === 'number' && t.cash >= 0 ? pos(t.cash, 1e9) : null };
   return o;
 }
 let seq = 0;
@@ -121,6 +150,7 @@ function newId() { return 'e' + Date.now().toString(36) + (seq++); }
 let S, canSave = true;
 function load() { try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { S = blank(); } }
 function save() {
+  applyRates();
   try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; }
   catch (e) { canSave = false; }
   render();
@@ -574,7 +604,6 @@ $('intro').addEventListener('close', () => { if (!S.guide.intro) { S.guide.intro
 function steps() {
   const l = [[!!S.pay, 'steprole', tr('Выбери, кем работаешь')]];
   if (S.car) l.push([S.cars.length > 0, 'addcar', tr('Добавь машину в автопарк')], [!!S.fuel, 'fuel', tr('Впиши расход топлива')]);
-  if (S.role === 'taxi') l.push([S.svcs.some(x => x.pct > 0), 'svcs', tr('Впиши комиссию сервиса')]);
   if (S.pay && S.pay.mode !== 'mix') l.push([S.pay.sum > 0, 'settings', tr('Впиши, сколько тебе платят')]);
   if (S.role === 'rot') l.push([!!S.rot, 'rot', tr('Впиши график вахты')]);
   l.push([S.items.some(e => e.type === 'in'), 'stepin', tr('Добавь первый доход')], [S.jars.length > 0, 'tojars', tr('Создай банки')], [S.goals.length > 0, 'hero', tr('Поставь цель')]);
@@ -603,23 +632,23 @@ function drawHint() {
 // Справка: [ключ, заголовок, текст, переход]
 const HELP = () => [
   ['start', tr('С чего начать'), T`<ol><li>Выбери в настройках, кем работаешь.</li><li>После работы нажми «+ Доход» и впиши сумму.</li><li>Открой «Банки» и выбери, на что копить.</li><li>Поставь цель на день или месяц.</li></ol><p>Этого достаточно. Остальное включай, когда понадобится.</p>`],
-  ...(S.car || S.role === 'taxi' ? [['park', tr('Такси: комиссия и аренда машины'), T`<p>Сделай то, что подходит тебе:</p><ul><li><b>Парк или сервис берёт процент.</b> Открой «Сервисы и комиссия». Впиши название парка или сервиса и рядом общий процент. Например, сервис берёт 20, а парк 5 – впиши 25.</li><li><b>Парку платишь за машину раз в неделю или месяц.</b> Открой «Платежи и долги», добавь платёж «Аренда авто», сумму и дату. Выбери «Копить в новую банку», и деньги будут откладываться заранее.</li><li><b>Платишь за машину каждый день.</b> Нажми «− Расход» и выбери «Аренда авто».</li></ul><p>Когда вносишь доход, выбери под суммой парк или сервис. Комиссия вычтется сама.</p><p><b>Сервис берёт процент за вывод на карту.</b> Впиши его в поле «Вывод, %». Он считается только с безнала, наличные не трогает.</p><p>Если парк отдаёт деньги уже без комиссии, процент не вписывай, а в доход пиши то, что получаешь на руки.</p>`, 'svcs']] : []),
+  ...(S.car || S.role === 'taxi' ? [['park', tr('Такси: заработок и аренда машины'), T`<ul><li><b>Заработок</b> вписывай уже без комиссии приложения или парка, то есть сколько осталось тебе.</li><li><b>За машину платишь раз в неделю или месяц.</b> Открой «Платежи и долги», добавь платёж «Аренда авто», сумму и дату. Выбери «Копить в новую банку», и деньги будут откладываться заранее.</li><li><b>Платишь за машину каждый день.</b> Нажми «− Расход» и выбери «Аренда авто».</li></ul>`, 'pay']] : []),
   ['income', tr('Доход, расход и таймер'), T`<ul><li><b>+ Доход</b>: впиши весь заработок за день, наличные и карту вместе.</li><li><b>− Расход</b>: еда, топливо, покупки.</li><li><b>Начать работу</b>: таймер считает время. В конце нажми «Закончить» и впиши сумму.</li><li>Есть ошибка? Нажми на запись, чтобы исправить или удалить.</li></ul>`],
-  ['tips', tr('Чаевые'), T`<ul><li>На экране «Сегодня» нажми «Чаевые» и выбери сумму.</li><li>Клиент не взял сдачу? Запиши её сюда. В кассу за день не добавляй, иначе посчитается дважды.</li><li>Комиссия с чаевых не берётся, а в банки они раскладываются вместе с доходом.</li></ul>`, 'tips'],
+  ['tips', tr('Чаевые'), T`<ol><li>В начале смены впиши, сколько налички с собой.</li><li>В конце впиши, сколько наличными по приложению и сколько налички на руках.</li><li>Лишнее запишется в чаевые само. Расходы наличными за смену учитываются.</li></ol><p>Чаевые на карту добавь вручную: «Сегодня», кнопка «Чаевые».</p>`, 'tips'],
   ['jars', tr('Банки: как делятся деньги'), T`<p>Банка в приложении – это подсказка, сколько отложить. Сами деньги лежат в твоём банке, приложение их не переводит.</p><ol><li>Добавь доход за день.</li><li>Открой «Банки» и посмотри суммы.</li><li>Переведи их в своём банке.</li><li>Отметь банки галочкой или нажми «Всё переведено».</li></ol><p>«Больше», «Обычно» и «Меньше» решают, какую часть получит банка.</p>`, 'jars'],
   ['dates', tr('Банка со сроком'), T`<ul><li><b>Обязательно к дате</b>: аренда или кредит. Берёт деньги первой. Если времени мало, остальные банки ждут.</li><li><b>Хочу к дате</b>: отпуск или машина. Копит понемногу и показывает, успеваешь ли ты.</li><li><b>Каждый месяц</b> или <b>каждую неделю</b>: после срока банка начинает с нуля.</li></ul><p>Если банка «на паузе», значит, сейчас важнее обязательный платёж. Потом она продолжит сама.</p>`, 'jars'],
   ['pay', tr('Платежи и долги'), T`<ul><li>Добавь платёж, сумму и дату. Приложение покажет его на главном экране за три дня до срока.</li><li>Выбери «Копить в новую банку», чтобы собрать деньги заранее.</li><li>Когда заплатишь, нажми «Оплатить», и срок перейдёт на следующий раз.</li><li>В долгах видно, сколько осталось вернуть тебе и сколько вернуть должны тебе.</li></ul>`, 'pay'],
   ['goals', tr('Цели'), T`<ul><li><b>Заработать</b>: сколько хочешь получить за день, неделю, месяц или год.</li><li><b>Отложить</b>: сколько хочешь накопить. «На мечту» – для одной большой покупки.</li></ul><p>Приложение покажет, сколько осталось и сколько это в день.</p>`, 'goals'],
   ['cash', tr('Наличка'), T`<ol><li>На экране «Сегодня» нажми на кнопку с наличкой и впиши, сколько у тебя каких купюр.</li><li>Выбери, что оставить на размен. Остальное – в терминал.</li></ol><p>К доходу это не прибавляется. Если в доходах отмечать наличные, приложение проверит, сходится ли касса.</p>`, 'today'],
   ['car', tr('Мой автопарк'), T`<ol><li>На экране «Сегодня» нажми «Мой автопарк» и добавь машину или мотоцикл. Можно несколько.</li><li>Нажми «Ремонт» и впиши, что меняли, сумму, пробег и дату. Всё останется в истории.</li><li>Там же укажи, через сколько километров или месяцев напомнить о замене.</li><li>Меняли раньше? Нажми «Добавить напоминание» и впиши, когда это было.</li></ol><p>Чтобы напоминания приходили вовремя, обновляй пробег. Если вписываешь его в начале и в конце работы, он обновляется сам. Напоминание видно на экране «Сегодня», уведомлений на телефон нет.</p>`, 'car'],
-  ['extra', tr('Комиссия и вахта'), T`<ul><li><b>Сервисы и комиссия</b>: впиши процент, и он вычтется до раскладки по банкам.</li><li><b>Вахта</b>: впиши график, и в дни отдыха план не будет подгонять.</li></ul><p>И то, и другое – в настройках.</p>`, 'set'],
+  ['extra', tr('Вахта, курс и цена топлива'), T`<ul><li><b>Вахта</b>: впиши график, и в дни отдыха план не будет подгонять.</li><li><b>Курс валюты</b> обновляется каждый день по данным Нацбанка. Можно вписать свой.</li><li><b>Цена топлива</b>: выбери вид топлива, и средняя цена по Украине будет обновляться сама.</li></ul>`, 'set'],
   ['install', tr('Как поставить на телефон'), T`<ul><li><b>iPhone</b>: открой ссылку в Safari, нажми «Поделиться», потом «На экран „Домой“».</li><li><b>Android</b>: открой в Chrome, в меню выбери «Установить» или «На главный экран».</li></ul><p>Дальше открывай с иконки. Работает и без интернета.</p>`],
   ['safe', tr('Где хранятся записи'), T`<p>Только в твоём телефоне. Никто другой их не видит, но и восстановить их за тебя никто не сможет.</p><p>Раз в неделю нажимай в настройках «Сохранить файл». На новом телефоне выбери «Открыть файл», и всё вернётся.</p>`, 'set']
 ];
 function drawHelp() {
   const key = lang + !!S.car + (S.role === 'taxi'); if ($('v-help').dataset.l === key) return;
   $('v-help').dataset.l = key;
-  const go = { set: tr('Открыть настройки'), svcs: tr('Открыть «Сервисы и комиссия»'), today: tr('Открыть «Сегодня»') };
+  const go = { set: tr('Открыть настройки'), today: tr('Открыть «Сегодня»') };
   $('v-help').innerHTML = T`<div class="back"><button class="ico" data-a="home" aria-label="Назад"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Как пользоваться</h1></div>
   ${HELP().map(([k, h, x, to]) => `<details id="h-${k}"><summary>${h}<svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>${x}${to ? `<button class="alt wide" style="margin:0 0 16px" data-a="goto" data-v="${to}">${go[to] || tr('Показать')}</button>` : ''}</details>`).join('')}
   <button class="alt wide" style="margin:20px 0 24px" data-a="reintro">Показать знакомство ещё раз</button>`;
@@ -673,7 +702,7 @@ function drawTips() {
   <p class="lab">Как дали</p><div class="chips" id="t-how"></div>
   <p class="lab">Нажми на сумму, и она запишется</p><div class="chips">${[10, 20, 50, 100, 200].map(x => `<button data-a="tipadd" data-v="${x}">+${x}</button>`).join('')}</div>
   <form id="tf" novalidate autocomplete="off"><label for="t-sum">Другая сумма, ${S.cur}</label><input id="t-sum" inputmode="decimal" placeholder="0" maxlength="9"><p class="err" id="t-err" role="alert" hidden></p><button class="go" style="margin-top:12px">Добавить чаевые</button></form>
-  <p class="sub" style="margin-top:14px">Чаевые прибавляются к доходу, комиссия с них не берётся. В кассу за день их не вписывай.</p>
+  <p class="sub" style="margin-top:14px">Наличные чаевые посчитаются сами в конце смены, если вписать наличку. Если добавишь их здесь раньше, второй раз они не посчитаются.</p>
   ${l.length ? T`<div class="nums"><div><b>${money(wk)}</b><span>за эту неделю</span></div><div><b>${money(mo)}</b><span>за этот месяц</span></div>${mo ? T`<div><b>${whole(mo / days)}</b><span>в среднем за рабочий день</span></div>` : ''}</div>
   <h3>Записи</h3><ul class="rows">${l.slice(0, 30).map(e => `<li><button class="in" data-a="edit" data-id="${e.id}"><div><b>${e.date === t ? tr('Сегодня') : nice(e.date)}</b><span>${e.cash ? tr('Наличными') : tr('На карту')}</span></div><strong>${money(e.sum)}</strong></button></li>`).join('')}</ul>` : ''}`;
   seg('t-how', [['', tr('Наличными')], ['1', tr('На карту')]], tipCard ? '1' : '', 'tiphow');
@@ -981,6 +1010,7 @@ function openEntry(o) {
   $('e-time').hidden = out || sv || bk; $('e-note').hidden = $('e-note').previousElementSibling.hidden = bk;
   { const st = o.finish ? new Date(S.timer.start) : null, m = st ? st.getHours() * 60 + st.getMinutes() : o.st; $('e-st').value = m >= 0 ? String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : ''; }
   { const b = !o.id && o.bill && S.bills.find(x => x.id === o.bill), to = b ? b.to : ''; $('e-tobox').hidden = !to; $('e-to').textContent = to; $('e-tolink').hidden = !/^https:\/\/\S+$/.test(to); if (!$('e-tolink').hidden) $('e-tolink').href = to; $('e-sum').placeholder = b && b.vary ? tr('Было ') + num(b.sum) : '0'; }
+  $('e-p0').value = o.finish && S.timer.cash !== null ? comma(S.timer.cash) || '0' : ''; $('e-p1').value = '';
   $('e-cash').value = o.type === 'in' ? comma(o.cash) : ''; if (out) ed.paid = o.cash ? '1' : '';
   chips(); autoSum();
   drawPick();
@@ -990,18 +1020,27 @@ function openEntry(o) {
   if (!o.id) $('e-sum').focus();
 }
 const jarChips = (id, v, a) => seg(id, [['', tr('Не из банки')], ...S.jars.map(j => [j.id, esc(j.name)])], v || '', a);
-// Комиссия сервиса – со всей суммы, за вывод – только с безнала, который остался после неё
-function feeOf(v, sum, cash) {
-  const pct = Math.round(sum * v.pct) / 100, wd = Math.round(Math.max(0, sum - cash - pct) * (v.wd || 0)) / 100;
-  return { pct, wd, all: Math.round((pct + wd) * 100) / 100 };
-}
 const isTip = e => e.type === 'in' && ['Чаевые', UK['Чаевые']].includes(e.note);
 const tipsOf = f => S.items.reduce((a, e) => a + (isTip(e) && f(e.date) ? e.sum : 0), 0);
+// Сколько наличных чаевых: было + получено по приложению + другие приходы − траты, остальное лишнее
+function purse() {
+  const a = $('e-p0').value.trim(), b = $('e-p1').value.trim(), c = $('e-cash').value.trim();
+  if ($('e-purse').hidden || !b) return null;
+  const v0 = toNum(a || 0), v1 = toNum(b), vc = toNum(c || 0), date = $('e-date').value, from = ed.finish ? S.timer.start : 0;
+  if (![v0, v1, vc].every(x => x >= 0 && x <= 1e9)) return { bad: tr('Проверь суммы налички.') };
+  if (!a) return { bad: tr('Впиши, сколько налички было в начале. Если не было, впиши 0.') };
+  if (!c) return { bad: tr('Впиши, сколько получено наличными по приложению. Если ничего, впиши 0.') };
+  const l = S.items.filter(e => e.cash && (from ? e.at >= from : e.date === date)), sum = t => l.reduce((x, e) => x + (e.type === t ? e.cash : 0), 0), inn = sum('in'), out = sum('out');
+  return { v0, v1, vc, inn, out, tips: Math.round((v1 - v0 - vc - inn + out) * 100) / 100 };
+}
 function feeInfo() {
-  const inn = ed.type === 'in', l = [], v = inn && S.svcs.find(x => x.name === ed.svc), sum = toNum($('e-sum').value || 0), cash = useCash() ? toNum($('e-cash').value || 0) : ed.cash || 0;
-  if (v && sum > 0 && cash >= 0 && cash <= sum) { const f = feeOf(v, sum, cash); if (f.all) l.push([f.pct && tr('Комиссия ') + money(f.pct), f.wd && tr('вывод ') + money(f.wd), tr('останется ') + money(sum - f.all)].filter(Boolean).join(', ')); }
-  const t = inn && !ed.id && !['Чаевые', UK['Чаевые']].includes($('e-note').value.trim()) ? tipsOf(d => d === $('e-date').value) : 0;
-  if (t) l.push(T`Чаевые ${money(t)} уже записаны отдельно, сюда их не вписывай.`);
+  const inn = ed.type === 'in', l = [], p = inn ? purse() : null, old = ed.id && S.items.find(e => e.id === ed.id);
+  if (p && p.bad) l.push(p.bad);
+  else if (p) {
+    const how = `${num(p.v1)} − ${num(p.v0)} − ${num(p.vc)}${p.inn ? T` − ${num(p.inn)} записано раньше` : ''}${p.out ? T` + ${num(p.out)} потрачено наличными` : ''}`;
+    l.push(p.tips > 0 ? T`<b>Чаевые ${money(p.tips)}</b> запишутся сами: ${how}` : p.tips < 0 ? T`Не хватает ${money(-p.tips)}: ${how}. Проверь суммы. Может, часть налички потрачена или внесена в терминал. Чаевые не запишутся.` : tr('Наличка сошлась, чаевых нет.'));
+  } else if (inn && !ed.id && !['Чаевые', UK['Чаевые']].includes($('e-note').value.trim())) { const t = tipsOf(d => d === $('e-date').value); if (t) l.push(T`Чаевые ${money(t)} уже записаны отдельно, сюда их не вписывай.`); }
+  if (inn && old && old.fee && ed.svc && !ed.nofee) l.push(T`Из этой записи вычтена комиссия ${money(old.fee)}. <button type="button" class="text" style="margin:0;text-align:left" data-a="nofee">Не вычитать</button>`);
   $('e-fee').hidden = !l.length; $('e-fee').innerHTML = l.join('<br>');
 }
 function drawPick() {
@@ -1009,7 +1048,8 @@ function drawPick() {
   $('e-svc').hidden = !inn || !S.svcs.length;
   $('e-svc').innerHTML = inn ? S.svcs.map((x, i) => `<button type="button" data-a="svc" data-v="${i}" aria-pressed="${ed.svc === x.name}">${esc(x.name)}</button>`).join('') : '';
   $('e-cashbox').hidden = !(inn || ed.type === 'out') || !useCash(); $('e-cash').hidden = !inn; $('e-paid').hidden = inn;
-  $('e-cashlab').textContent = inn ? tr('Из них наличными, ') + S.cur : tr('Чем платишь'); seg('e-paid', PAID, ed.paid || '', 'epaid');
+  $('e-purse').hidden = !inn || !!ed.id || !['taxi', 'courier'].includes(S.role);
+  $('e-cashlab').textContent = !inn ? tr('Чем платишь') : (['taxi', 'courier'].includes(S.role) ? tr('Наличными по приложению, ') : tr('Из них наличными, ')) + S.cur; seg('e-paid', PAID, ed.paid || '', 'epaid');
   $('e-frombox').hidden = ed.type !== 'out' || !S.jars.length; jarChips('e-from', ed.from, 'efrom');
   feeInfo();
 }
@@ -1040,7 +1080,9 @@ $('ef').onsubmit = ev => {
     d.pays.push(p); $('entry').close(); save(); return toast(tr('Записано'), () => { d.pays = d.pays.filter(x => x !== p); });
   }
   const cash = !useCash() ? ed.cash || 0 : ed.type === 'in' ? toNum($('e-cash').value || 0) : ed.type === 'out' && ed.paid ? sum : 0;
-  if (!(cash >= 0 && cash <= sum)) return fail('e-err', tr('Наличными не может быть больше всей суммы.'));
+  // Доход вписывают без комиссии, поэтому наличных у таксиста может быть и больше
+  if (!(cash >= 0 && cash <= (ed.type === 'in' && ['taxi', 'courier'].includes(S.role) ? 1e9 : sum))) return fail('e-err', tr('Наличными не может быть больше всей суммы.'));
+  const pr = ed.type === 'in' ? purse() : null; if (pr && pr.bad) return fail('e-err', pr.bad);
   const old = S.items.find(e => e.id === ed.id);
   if (ed.debt && ed.type === 'out') { const d = S.debts.find(x => x.id === ed.debt), max = d ? owed(d) + (old ? old.sum : 0) : 1e9; if (sum > max + .001) return fail('e-err', T`Осталось вернуть только ${money(max)}.`); }
   if (old && old.km && old.date !== date) { addKm(old.date, -old.km); addKm(date, old.km); }
@@ -1052,13 +1094,15 @@ $('ef').onsubmit = ev => {
   }
   if (!old && ed.debt) e.debt = ed.debt;
   if (!old && ed.bill) { e.bill = ed.bill; e.was = S.bills.find(x => x.id === ed.bill).due; }
-  if (ed.type === 'in') { const v = S.svcs.find(x => x.name === ed.svc); e.svc = ed.svc || ''; e.fee = v ? feeOf(v, e.sum, e.cash).all : old && ed.svc && old.sum ? Math.round(old.fee / old.sum * e.sum * 100) / 100 : 0; }
+  if (ed.type === 'in') { e.svc = ed.svc || ''; e.fee = old && !ed.nofee && ed.svc && old.fee && old.sum ? Math.round(old.fee / old.sum * e.sum * 100) / 100 : 0; }
   if (old) Object.assign(old, e); else S.items.push({ id: newId(), type: ed.type, at: Date.now(), ...e, ...(km ? { km } : {}) });
+  if (pr && pr.tips > 0) S.items.push({ id: newId(), type: 'in', sum: pr.tips, min: 0, date, note: tr('Чаевые'), goal: '', cash: pr.tips, at: Date.now() + 1 });
   if (!old && e.bill) payBill(S.items[S.items.length - 1]);
   if (km) addKm(date, km);
   if (odo) S.odo = odo;
   if (ed.finish) S.timer = null;
   $('entry').close(); save();
+  if (pr && pr.tips > 0) toast(tr('Чаевые записаны: ') + money(pr.tips));
 };
 $('e-note').oninput = chips;
 $('e-sum').oninput = () => { auto = false; };
@@ -1068,27 +1112,15 @@ $('ef').addEventListener('input', () => { $('e-err').hidden = true; feeInfo(); }
 /* ---------- роль, сервисы, вахта, вторая валюта ---------- */
 const roleChips = a => Object.entries(ROLES).map(([k, r]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${S.role === k}">${r.n}</button>`).join('');
 const drawRole = () => { $('s-role').innerHTML = roleChips('role'); };
-function setRole(r) { S.role = r; if (!S.svcs.length && ROLES[r].svc) S.svcs = ROLES[r].svc.map(name => ({ name, pct: 0, wd: 0 })); }
+function setRole(r) { S.role = r; if (!S.svcs.length && ROLES[r].svc) S.svcs = ROLES[r].svc.map(name => ({ name })); }
 function drawCur2() {
-  seg('s-cur2', [['', tr('Нет')], ...CURS.filter(c => c !== S.cur).map(c => [c, c])], S.cur2 ? S.cur2.c : '', 'cur2');
-  $('s-r2box').hidden = !S.cur2 || S.cur2.c === S.cur; if (S.cur2) $('s-r2lab').textContent = T`Сколько ${S.cur} стоит 1 ${S.cur2.c}`;
+  const c = S.cur2, on = c && c.c !== S.cur, a = on ? autoRate(c.c) : 0;
+  seg('s-cur2', [['', tr('Нет')], ...CURS.filter(x => x !== S.cur).map(x => [x, x])], c ? c.c : '', 'cur2');
+  $('s-r2auto').hidden = !a; if (a) seg('s-r2auto', [['', tr('Курс сам')], ['1', tr('Свой курс')]], c.own ? '1' : '', 'r2own');
+  $('s-r2box').hidden = !on || !!a && !c.own; if (c) $('s-r2lab').textContent = T`Сколько ${S.cur} стоит 1 ${c.c}`;
+  $('s-r2info').hidden = !a; $('s-r2info').textContent = a ? rateText(c.c, a) : '';
 }
 $('s-r2').oninput = () => { const v = toNum($('s-r2').value || 0); if (S.cur2 && v >= 0 && v <= 1e6) { S.cur2.rate = v; save(); } };
-function openSvcs() {
-  $('v-rows').innerHTML = [0, 1, 2, 3, 4, 5].map(i => T`<div class="sv"><label>${i ? '' : tr('Сервис')}<input id="v-n${i}" maxlength="24" aria-label="Сервис ${i + 1}"></label><label>${i ? '' : tr('Комиссия, %')}<input id="v-p${i}" inputmode="decimal" maxlength="5" placeholder="0" aria-label="Комиссия ${i + 1}, процентов"></label><label>${i ? '' : tr('Вывод, %')}<input id="v-w${i}" inputmode="decimal" maxlength="5" placeholder="0" aria-label="Комиссия за вывод ${i + 1}, процентов"></label></div>`).join('');
-  S.svcs.forEach((x, i) => { $('v-n' + i).value = x.name; $('v-p' + i).value = comma(x.pct); $('v-w' + i).value = comma(x.wd); });
-  $('v-err').hidden = true; $('vd').showModal();
-}
-$('vf').onsubmit = ev => {
-  ev.preventDefault(); const l = [];
-  for (let i = 0; i < 6; i++) {
-    const name = $('v-n' + i).value.trim(), pct = toNum($('v-p' + i).value || 0), wd = toNum($('v-w' + i).value || 0); if (!name) continue;
-    if (!(pct >= 0 && pct <= 90 && wd >= 0 && wd <= 90)) return fail('v-err', T`${name}: комиссия от 0 до 90%.`);
-    if (l.some(x => x.name === name)) return fail('v-err', T`${name} записан дважды.`);
-    l.push({ name, pct, wd });
-  }
-  S.svcs = l; $('vd').close(); save();
-};
 let rk = '';
 function drawRot() {
   seg('r-kind', [['', tr('Нет вахты')], ['cyc', tr('По кругу')], ['once', tr('Один раз')]], rk, 'rkind');
@@ -1112,7 +1144,9 @@ $('rf').onsubmit = ev => {
 
 /* ---------- одометр ---------- */
 let odMode = '', odSure = 0;
-const begin = odo => { S.timer = { start: Date.now(), off: 0, hold: 0, odo, own: 0, pOdo: 0 }; save(); };
+const byCash = () => ['taxi', 'courier'].includes(S.role);
+const startCash = () => { const x = $('o-cash').value.trim(), v = toNum(x || 0); return odMode !== 'start' || !byCash() || !x ? null : v >= 0 && v <= 1e9 ? v : NaN; };
+const begin = (odo, cash = null) => { S.timer = { start: Date.now(), off: 0, hold: 0, odo, own: 0, pOdo: 0, cash }; save(); };
 const resume = () => { const t = S.timer; t.off += Date.now() - t.hold; t.hold = 0; t.pOdo = 0; save(); };
 function drawOdo() {
   const start = odMode === 'start'; $('o-carbox').hidden = !start || S.cars.length < 2;
@@ -1124,13 +1158,17 @@ function openOdo(m) {
   $('ot').textContent = m === 'set' ? tr('Обновить пробег') : m === 'start' ? tr('Начало работы') : m === 'pause' ? tr('Пробег на паузе') : tr('Снова за работу');
   $('o-go').textContent = m === 'start' ? tr('Начать') : m === 'pause' || m === 'set' ? tr('Записать') : tr('Продолжить');
   $('o-skip').hidden = m === 'pause' || m === 'set'; $('o-skip').textContent = m === 'start' ? tr('Начать без пробега') : tr('Личных поездок не было');
+  $('o-odobox').hidden = m === 'start' && !S.car; if (m === 'start' && !S.car) $('o-skip').hidden = true;
+  $('o-cashbox').hidden = m !== 'start' || !byCash(); $('o-cash').value = ''; $('o-cashlab').textContent = tr('Сколько налички с собой, ') + S.cur;
   drawOdo();
-  $('o-v').value = ''; $('o-err').hidden = true; $('od').showModal(); $('o-v').focus();
+  $('o-v').value = ''; $('o-err').hidden = true; $('od').showModal(); $(m === 'start' && !S.car ? 'o-cash' : 'o-v').focus();
 }
-$('o-v').oninput = () => { odSure = 0; $('o-err').hidden = true; };
+$('o-cash').oninput = $('o-v').oninput = () => { odSure = 0; $('o-err').hidden = true; };
 $('of').onsubmit = ev => {
   ev.preventDefault();
-  const v = toInt($('o-v').value), t = S.timer;
+  const v = toInt($('o-v').value), t = S.timer, cash = startCash();
+  if (Number.isNaN(cash)) return fail('o-err', tr('Проверь сумму налички.'));
+  if (odMode === 'start' && !S.car) { $('od').close(); return begin(0, cash); }
   if (!(v > 0)) return fail('o-err', tr('Впиши пробег цифрами, например 125400.'));
   if (odMode === 'set') {
     const c = carOf(viewCar); if (!c) return;
@@ -1140,7 +1178,7 @@ $('of').onsubmit = ev => {
   if (odMode !== 'start' && t.odo && v < (odMode === 'resume' ? t.pOdo : t.odo + t.own)) return fail('o-err', T`Не может быть меньше ${kmNum(odMode === 'resume' ? t.pOdo : t.odo + t.own)}.`);
   if (odMode === 'start' && v < S.odo && !odSure) { odSure = 1; return fail('o-err', T`Меньше прошлого, ${kmNum(S.odo)}. Если всё верно, нажми ещё раз.`); }
   S.odo = v; $('od').close();
-  if (odMode === 'start') begin(v); else if (odMode === 'pause') { t.pOdo = v; save(); } else { t.own += v - t.pOdo; resume(); }
+  if (odMode === 'start') begin(v, cash); else if (odMode === 'pause') { t.pOdo = v; save(); } else { t.own += v - t.pOdo; resume(); }
 };
 
 /* ---------- заправка и ремонт ---------- */
@@ -1301,7 +1339,7 @@ function drawJd() {
   seg('j-mode', [['1', tr('Меньше')], ['2', tr('Обычно')], ['3', tr('Больше')], ['pct', tr('Свой %')]], jd.mode === 'pct' ? 'pct' : String(jd.w), 'jmode');
   seg('j-cur', [...new Set([S.cur, '$', '€'])].map(c => [c, c]), jd.cur || S.cur, 'jcur');
   seg('j-goal', [['', tr('Нет')], ['any', tr('Да')], ...S.goals.filter(g => g.per === 'once').map(g => [g.id, tr('На: ') + esc(g.name || tr('Накопить'))])], jd.goal, 'jgoal');
-  $('j-v').hidden = jd.mode !== 'pct'; $('j-ratebox').hidden = !jd.cur || jd.cur === S.cur;
+  $('j-v').hidden = jd.mode !== 'pct'; { const f = jd.cur && jd.cur !== S.cur, a = f ? autoRate(jd.cur) : 0; $('j-ratebox').hidden = !f; $('j-rauto').hidden = $('j-rinfo').hidden = !a; $('j-ratein').hidden = !!a && !jd.own; if (a) { seg('j-rauto', [['', tr('Курс сам')], ['1', tr('Свой курс')]], jd.own ? '1' : '', 'jrown'); $('j-rinfo').textContent = rateText(jd.cur, a); if (!jd.own) $('j-rate').value = comma(a); } }
   $('j-ratelab').textContent = T`Сколько ${S.cur} стоит 1 ${jd.cur}`;
   $('j-hint').textContent = jd.mode === 'pct' ? tr('Процент от всего заработка за день, например комиссия.') : T`Около ${pctOf(jd)}% того, что останется после топлива и банок со сроком.`;
   document.querySelectorAll('.c').forEach(x => { x.textContent = S.cur; });
@@ -1329,18 +1367,25 @@ $('jf').onsubmit = ev => {
   if (!(have >= 0 && cap >= 0 && have <= 1e9 && cap <= 1e9)) return fail('j-err', tr('Проверь суммы внизу.'));
   if (foreign && !(rate > 0 && rate <= 1e6)) return fail('j-err', tr('Впиши курс, например 42,5.'));
   const j = { id: jd.id || newId(), name, mode: dl ? 'auto' : jd.mode, v: !dl && jd.mode === 'pct' ? v : 0, w: jd.w, have: jd.have || 0, haveAt: jd.haveAt || '',
-    per: jd.per, day: jd.per === 'month' ? md : jd.per === 'week' ? jd.day : 0, due: jd.per === 'date' ? due : '', keep: jd.keep, soft: jd.per === 'date' && !!jd.soft, off: !!jd.off, cap, cur: foreign ? jd.cur : '', rate, goal: jd.goal };
+    per: jd.per, day: jd.per === 'month' ? md : jd.per === 'week' ? jd.day : 0, due: jd.per === 'date' ? due : '', keep: jd.keep, soft: jd.per === 'date' && !!jd.soft, off: !!jd.off, cap, cur: foreign ? jd.cur : '', rate, own: foreign && !!jd.own, goal: jd.goal };
   // В поле всё, что лежит в банке; отмеченные переводы уже посчитаны отдельно
   if ($('j-have').value !== jd.had) { j.have = have - ticked(j, today()) + (j.cap ? 0 : spent(j, today())); j.haveAt = today(); }
   const i = S.jars.findIndex(x => x.id === j.id); if (i < 0) S.jars.push(j); else S.jars[i] = j;
   $('jd').close(); save();
 };
+let fa = '';
+function drawFa() {
+  const l = Object.keys(FUELS).filter(k => autoFuel(k)), p = autoFuel(fa); if (!p) fa = '';
+  $('f-autobox').hidden = !l.length; seg('f-auto', [['', tr('Своя цена')], ...l.map(k => [k, fuelName(k)])], fa, 'fauto');
+  $('f-pbox').hidden = !!p; if (p) $('f-p').value = comma(p);
+  $('f-info').hidden = !p; $('f-info').textContent = p ? T`${num(p)} ₴ за литр, средняя по Украине, ${short3(S.rates.fuelDate || S.rates.date)}. На твоей заправке может отличаться.` : '';
+}
 $('ff').addEventListener('input', () => { $('f-err').hidden = true; });
 $('ff').onsubmit = ev => {
   ev.preventDefault();
   const l = toNum($('f-l').value || 0), p = toNum($('f-p').value || 0);
   if (!(l > 0 && l <= 100 && p > 0 && p <= 1e6)) return fail('f-err', tr('Впиши расход и цену, например 8 и 60.'));
-  S.fuel = { l, p }; S.car = true;
+  S.fuel = { l, p }; S.fauto = fa; S.car = true;
   for (const k of new Set([today(), jDate])) if (S.km[k]) S.km[k].cost = kmCost(S.km[k].km); // прошлые дни остаются по старой цене
   $('fd').close(); save();
 };
@@ -1376,10 +1421,10 @@ let wipeAsk = 0;
 
 /* ---------- нажатия ---------- */
 const act = {
-  start() { if (S.car) openOdo('start'); else begin(0); },
+  start() { if (S.car || byCash()) openOdo('start'); else begin(0); },
   podo() { openOdo('pause'); },
   olast() { $('o-v').value = S.odo; $('o-err').hidden = true; },
-  oskip() { $('od').close(); if (odMode === 'start') begin(0); else { S.timer.pOdo = 0; resume(); } },
+  oskip() { const c = startCash(); if (Number.isNaN(c)) return fail('o-err', tr('Проверь сумму налички.')); $('od').close(); if (odMode === 'start') begin(0, c); else { S.timer.pOdo = 0; resume(); } },
   pause() {
     const t = S.timer; if (!t) return;
     if (t.hold && t.pOdo) openOdo('resume'); else if (t.hold) resume(); else { t.hold = Date.now(); save(); }
@@ -1418,7 +1463,7 @@ const act = {
   steprole() { openIntro(SLIDES().length - 1); }, stepin() { openEntry({ type: 'in' }); }, stepsoff() { S.guide.steps = true; save(); toast(tr('Подсказка скрыта. Справка – под знаком вопроса'), () => { S.guide.steps = false; }); },
   hintok() { S.guide.seen.push(tab); save(); },
   help(b) { helpAt = b.dataset.v || ''; if ($('set').open) $('set').close(); if (tab === 'help') route(); else location.hash = 'help'; },
-  goto(b) { if (b.dataset.v === 'set') act.settings(); else if (b.dataset.v === 'svcs') openSvcs(); else location.hash = b.dataset.v; },
+  goto(b) { if (b.dataset.v === 'set') act.settings(); else location.hash = b.dataset.v; },
   reintro() { S.guide.steps = false; S.guide.seen = []; save(); openIntro(0); },
   topay() { location.hash = 'pay'; }, totips() { location.hash = 'tips'; }, tipadd(b) { addTip(+b.dataset.v); }, tiphow(b) { tipCard = !!b.dataset.v; const v = $('t-sum').value; drawTips(); $('t-sum').value = v; }, newbill() { openBill({}); }, newdebt() { openDebt({}); },
   bill(b) { openBill(S.bills.find(x => x.id === b.dataset.id)); }, debt(b) { openDebt(S.debts.find(x => x.id === b.dataset.id)); },
@@ -1449,9 +1494,9 @@ const act = {
   rent() { openEntry({ type: 'out', note: tr('Аренда авто') }); }, cargoal() { openGoal({ kind: 'save', per: 'once', name: tr('Своя машина') }); },
   lang(b) { pickLang(b.dataset.v); $('set').close(); act.settings(); },
   role(b) { setRole(b.dataset.v); save(); drawRole(); },
-  svcs() { openSvcs(); }, rot() { openRot(); },
+  rot() { openRot(); },
   rkind(b) { rk = b.dataset.v; drawRot(); }, rpre(b) { const [x, y] = b.dataset.v.split('/'); $('r-on').value = x; $('r-offd').value = y; },
-  cur2(b) { const c = b.dataset.v; S.cur2 = c ? { c, rate: S.cur2 && S.cur2.c === c ? S.cur2.rate : 0 } : null; $('s-r2').value = S.cur2 ? comma(S.cur2.rate) : ''; save(); drawCur2(); }, cfull(b) { cr.full = !!b.dataset.v; drawCr(); },
+  cur2(b) { const c = b.dataset.v; S.cur2 = c ? { c, rate: S.cur2 && S.cur2.c === c ? S.cur2.rate : 0 } : null; save(); $('s-r2').value = S.cur2 ? comma(S.cur2.rate) : ''; drawCur2(); }, r2own(b) { S.cur2.own = !!b.dataset.v; save(); $('s-r2').value = comma(S.cur2.rate); drawCur2(); }, jrown(b) { jd.own = !!b.dataset.v; drawJd(); }, fauto(b) { fa = b.dataset.v; drawFa(); }, nofee() { ed.nofee = true; feeInfo(); }, cfull(b) { cr.full = !!b.dataset.v; drawCr(); },
   iscar(b) { S.car = !!b.dataset.v; save(); seg('s-car', [['1', tr('Да')], ['', tr('Нет')]], S.car ? '1' : '', 'iscar'); if (S.car && !S.fuel && !$('set').open) act.fuel(); },
   cash() { openCash(); }, step(b) { stepCash(b); }, cnext() { cashNext(); }, cback() { cs.step = 1; drawCs(); },
   allout() { for (const v in cs.keep) cs.keep[v] = 0; drawCs(); }, smallkeep() { suggest(); drawCs(); },
@@ -1467,7 +1512,7 @@ const act = {
   begin() { for (const [name, w] of START) if (picks.has(name) && name !== tr('Аренда')) S.jars.push({ id: newId(), name, mode: 'auto', v: 0, w, have: 0, haveAt: '', cap: 0, per: '', day: 0, due: '', keep: name === tr('Продукты'), cur: '', rate: 0, goal: name === tr('Доллары') || name === tr('Запас') ? 'any' : '' }); save(); if (picks.has(tr('Аренда'))) openJar({ name: tr('Аренда'), per: 'month' }); }, jcur(b) { jd.cur = b.dataset.v; drawJd(); }, jgoal(b) { jd.goal = b.dataset.v; drawJd(); },
   jup() { const i = S.jars.findIndex(x => x.id === jd.id); if (i > 0) [S.jars[i - 1], S.jars[i]] = [S.jars[i], S.jars[i - 1]]; $('jd').close(); save(); },
   jdel() { const i = S.jars.findIndex(x => x.id === jd.id), [j] = S.jars.splice(i, 1); $('jd').close(); save(); toast(tr('Банка удалена'), () => S.jars.splice(i, 0, j)); },
-  fuel() { $('f-l').value = S.fuel ? comma(S.fuel.l) : ''; $('f-p').value = S.fuel ? comma(S.fuel.p) : ''; $('f-off').hidden = !S.fuel; $('f-err').hidden = true; document.querySelectorAll('.c').forEach(x => { x.textContent = S.cur; }); $('fd').showModal(); },
+  fuel() { $('f-l').value = S.fuel ? comma(S.fuel.l) : ''; $('f-p').value = S.fuel ? comma(S.fuel.p) : ''; fa = S.fauto; drawFa(); $('f-off').hidden = !S.fuel; $('f-err').hidden = true; document.querySelectorAll('.c').forEach(x => { x.textContent = S.cur; }); $('fd').showModal(); },
   fueloff() { const f = S.fuel; S.fuel = null; $('fd').close(); save(); toast(tr('Топливо не считаем'), () => { S.fuel = f; }); },
   tick(b) { const r = alloc(jDate).rows.find(x => x.id === b.dataset.id); if (r) { const on = !(r.got && r.done === r.got); mark(jDate, r, on); if (on) settle(jDate); else delete S.full[jDate]; save(); } },
   tickall() { for (const r of alloc(jDate).rows) mark(jDate, r, true); settle(jDate); save(); },
@@ -1574,7 +1619,7 @@ setInterval(() => {
   tick();
   if (lastDay !== today() || (tab === 'today' && S.timer && ++beat % 30 === 0)) render();
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); loadRates(); } });
 
 /* ---------- запуск ---------- */
 if (/^https:\/\/send\.monobank\.ua\//.test(THANKS)) { $('s-pay-link').href = THANKS; $('s-thx').hidden = false; }
@@ -1589,6 +1634,7 @@ load();
 try { localStorage.setItem(KEY + '.t', '1'); localStorage.removeItem(KEY + '.t'); } catch (e) { canSave = false; }
 { const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); }
 route();
+loadRates();
 if (!S.guide.intro) openIntro(0);
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) {

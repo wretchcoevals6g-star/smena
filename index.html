@@ -278,6 +278,7 @@ form .go,.in>.go{margin-top:20px}
   <label for="e-st">Начало работы</label><input id="e-st" type="time"></div>
   <div id="e-tobox" class="pr"><span style="flex:1;overflow-wrap:anywhere" id="e-to"></span><a class="ok" id="e-tolink" target="_blank" rel="noopener noreferrer" style="display:grid;place-items:center;text-decoration:none;color:inherit">Открыть</a><button type="button" class="ok" data-a="copyto">Скопировать</button></div>
   <div id="e-cashbox"><label for="e-cash" id="e-cashlab"></label><input id="e-cash" inputmode="decimal" placeholder="0" maxlength="12"><div class="chips" id="e-paid"></div></div>
+  <div id="e-purse"><p class="lab">Вся наличка на руках, чтобы посчитать чаевые</p><div class="two" style="margin-top:0"><label>Была в начале<input id="e-p0" inputmode="decimal" placeholder="0" maxlength="9"></label><label>Есть сейчас<input id="e-p1" inputmode="decimal" placeholder="0" maxlength="9"></label></div></div>
   <div id="e-odobox"><label for="e-odo">Пробег сейчас, км</label><input id="e-odo" inputmode="numeric" maxlength="7"><p class="lab" id="e-odoinfo" style="margin-top:6px"></p></div>
   <div class="chips" id="e-svc"></div>
   <p class="lab" id="e-fee" style="margin-top:8px" hidden></p>
@@ -316,7 +317,7 @@ form .go,.in>.go{margin-top:20px}
   <p class="lab" id="j-hint"></p></div>
   <div id="j-keepbox"><p class="lab">Когда срочно нужна другая банка</p><div class="chips" id="j-keep"></div></div>
   <p class="lab">В какой валюте банка</p><div class="chips" id="j-cur"></div>
-  <div id="j-ratebox"><label for="j-rate" id="j-ratelab"></label><input id="j-rate" inputmode="decimal" maxlength="8" placeholder="0"></div>
+  <div id="j-ratebox"><div class="chips" id="j-rauto"></div><p class="lab" id="j-rinfo"></p><div id="j-ratein"><label for="j-rate" id="j-ratelab"></label><input id="j-rate" inputmode="decimal" maxlength="8" placeholder="0"></div></div>
   <p class="lab">Считать отложенным в целях</p><div class="chips" id="j-goal"></div>
   <p class="lab">«Да» выбирай для накоплений. Для продуктов, аренды и долгов оставь «Нет».</p>
   <p class="lab">Состояние</p><div class="chips" id="j-off"></div>
@@ -327,18 +328,12 @@ form .go,.in>.go{margin-top:20px}
 </form></dialog>
 <dialog id="fd" aria-labelledby="ft"><form id="ff" novalidate autocomplete="off">
   <div class="head"><h2 id="ft">Топливо</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="two" style="margin-top:0"><label>Литров на 100 км<input id="f-l" inputmode="decimal" placeholder="8" maxlength="5"></label><label>Цена литра, <span class="c"></span><input id="f-p" inputmode="decimal" placeholder="0" maxlength="7"></label></div>
+  <div class="two" style="margin-top:0"><label>Литров на 100 км<input id="f-l" inputmode="decimal" placeholder="8" maxlength="5"></label><label id="f-pbox">Цена литра, <span class="c"></span><input id="f-p" inputmode="decimal" placeholder="0" maxlength="7"></label></div>
+  <div id="f-autobox"><p class="lab">Откуда брать цену</p><div class="chips" id="f-auto"></div></div><p class="lab" id="f-info"></p>
   <p class="lab">Каждый день вписываешь километры, и сумма на топливо откладывается первой. Заправки в расходах с ней не складываются.</p>
   <p class="err" id="f-err" role="alert" hidden></p>
   <button class="go">Считать топливо</button>
   <button type="button" class="text" id="f-off" data-a="fueloff">Не считать топливо</button>
-</form></dialog>
-<dialog id="vd" aria-labelledby="vt"><form id="vf" novalidate autocomplete="off">
-  <div class="head"><h2 id="vt">Сервисы и комиссия</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="lab" style="margin-top:0">Комиссия вычитается из дохода до раскладки по банкам. «Вывод» – процент за перевод денег на карту, он берётся только с безнала. Чего нет, оставь пусто.</p>
-  <div id="v-rows"></div>
-  <p class="err" id="v-err" role="alert" hidden></p>
-  <button class="go">Сохранить</button>
 </form></dialog>
 <dialog id="rd" aria-labelledby="rt"><form id="rf" novalidate autocomplete="off">
   <div class="head"><h2 id="rt">Вахта</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -352,8 +347,9 @@ form .go,.in>.go{margin-top:20px}
 <dialog id="od" aria-labelledby="ot"><form id="of" novalidate autocomplete="off">
   <div class="head"><h2 id="ot"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="o-carbox"><p class="lab" style="margin-top:0">На чём едешь</p><div class="chips" id="o-cars" style="margin-bottom:16px"></div></div>
-  <label for="o-v" style="margin-top:0">Пробег на одометре, км</label><input class="money" id="o-v" inputmode="numeric" placeholder="0" maxlength="7">
-  <div class="chips" id="o-last"></div>
+  <div id="o-odobox"><label for="o-v" style="margin-top:0">Пробег на одометре, км</label><input class="money" id="o-v" inputmode="numeric" placeholder="0" maxlength="7">
+  <div class="chips" id="o-last"></div></div>
+  <div id="o-cashbox"><label for="o-cash" id="o-cashlab"></label><input id="o-cash" inputmode="decimal" placeholder="0" maxlength="9"><p class="lab" style="margin-top:6px">В конце смены по ней посчитаются чаевые. Можно не вписывать.</p></div>
   <p class="err" id="o-err" role="alert" hidden></p>
   <button class="go" id="o-go"></button>
   <button type="button" class="text" id="o-skip" data-a="oskip"></button>
@@ -438,13 +434,14 @@ form .go,.in>.go{margin-top:20px}
   <button class="alt wide" style="margin-top:0" data-a="help">Как пользоваться</button>
   <p class="lab">Язык</p><div class="chips" id="s-lang"></div>
   <p class="lab">Кем работаю</p><div class="chips" id="s-role"></div>
-  <div class="two"><button class="alt" data-a="svcs">Сервисы и комиссия</button><button class="alt" data-a="rot">Вахта</button></div>
+  <button class="alt wide" data-a="rot">Вахта</button>
   <p class="lab">Как тебе платят</p><div class="chips" id="s-mode"></div>
   <div id="s-pay"><div class="two" style="margin-top:0"><label><span id="s-plab"></span><input id="s-rate" inputmode="decimal" placeholder="0" maxlength="11"></label><label>Часов в день<input id="s-hours" inputmode="decimal" placeholder="8" maxlength="4"></label></div>
   <div id="s-gr"><p class="lab">График</p><div class="chips" id="s-week"></div></div><p class="lab" id="s-info"></p></div>
   <p class="lab">Работаю на машине</p><div class="chips" id="s-car"></div>
   <p class="lab">Валюта</p><div class="chips" id="s-cur"></div>
   <p class="lab">Вторая валюта для сверки</p><div class="chips" id="s-cur2"></div>
+  <div class="chips" id="s-r2auto"></div><p class="lab" id="s-r2info"></p>
   <div id="s-r2box"><label for="s-r2" id="s-r2lab"></label><input id="s-r2" inputmode="decimal" maxlength="8" placeholder="0"></div>
   <button class="go" data-a="saveset">Готово</button>
   <button class="text" id="s-share" data-a="share">Отправить приложение другу</button>
