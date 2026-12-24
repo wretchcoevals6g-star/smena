@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'smena.v1';
 // Ссылка для благодарности автору (банка monobank). Если пусто, блок не показывается
 const THANKS = 'https://send.monobank.ua/jar/2cJ1A7xxc2';
+const VER = 22; // то же число, что в sw.js
 const CURS = ['₴', '$', '€', 'zł', '£', '₸', '₽'];
 /* ---------- язык ---------- */
 // Переводим только тексты приложения. Записи человека не трогаем: tr и T видят лишь то, что написано в этом файле
@@ -872,7 +873,7 @@ function drawList() {
   const r = hourRate(), u = r && !S.timer && !S.items.some(e => e.type === 'in' && !isTip(e) && e.date === today());
   $('usual').hidden = !u; if (u) $('usual').textContent = T`Записать обычный день: ${whole(r * S.pay.hours)}`;
   { const on = drawSteps(); $('who').hidden = !!S.pay || on; } $('whocar').hidden = !S.pay || S.car !== null;
-  { const x = tipsOf(d => d === today()); $('tipsbtn').hidden = !['taxi', 'courier'].includes(S.role) && !S.items.some(isTip); $('tipsbtn').textContent = x ? T`Чаевые ${money(x)}` : tr('Чаевые'); $('wdbtn').hidden = $('tipsbtn').hidden; $('tw').hidden = $('tipsbtn').hidden; }
+  { const x = tipsOf(d => d === today()); $('tipsbtn').hidden = !['taxi', 'courier'].includes(S.role) && !S.car && !S.items.some(isTip); $('tipsbtn').textContent = x ? T`Чаевые ${money(x)}` : tr('Чаевые'); $('wdbtn').hidden = $('tipsbtn').hidden; $('tw').hidden = $('tipsbtn').hidden; }
   $('podo').hidden = !(S.car && S.timer && S.timer.hold && !S.timer.pOdo);
   { const s0 = urgent(); $('carbtn').textContent = !s0 ? tr('Мой автопарк') : (S.cars.length > 1 ? carName(s0.car) + ': ' : '') + (s0.late ? tr('пора менять, ') + s0.name.toLowerCase() : s0.name + ' ' + (s0.left !== null && s0.left <= Math.max(300, s0.e.next * .1) ? tr('через ') + kmNum(s0.left) : inDays(s0.days))); }
   if (!S.pay) $('w-roles').innerHTML = roleChips('who');
@@ -975,6 +976,7 @@ function drawDay() {
   <div class="three"><button class="alt" data-a="add" data-t="in" data-d="${openDay}">+ Доход</button><button class="alt" data-a="add" data-t="out" data-d="${openDay}">− Расход</button><button class="alt" data-a="add" data-t="save" data-d="${openDay}">Отложить</button></div>`;
 }
 /* Отдельный сайт или просмотр внутри Claude: установка и «Поделиться» есть только на сайте */
+$('s-ver').textContent = tr('Версия ') + VER;
 const site = window.top === window && /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname);
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 function drawTip() {
@@ -1475,6 +1477,11 @@ const act = {
   },
   mode(b) { setMode(b.dataset.v); },
   week(b) { S.pay.week = b.dataset.v; save(); drawPay(); },
+  async refresh() {
+    if (!navigator.onLine) return toast(tr('Нет интернета, попробуй позже'));
+    try { for (const g of await navigator.serviceWorker.getRegistrations()) await g.unregister(); for (const k of await caches.keys()) await caches.delete(k); } catch (e) { /* обновим обычной загрузкой */ }
+    location.replace(location.pathname + '?v=' + Date.now());
+  },
   edit(b) { const e = S.items.find(x => x.id === b.dataset.id); if (!e) return; if (e.wd) return openWd(e);
     if (e.jar) { if ($('day').open) $('day').close(); jDate = e.date; if (tab === 'jars') render(); else location.hash = 'jars'; }
     else if (e.kind) openCar(e); else openEntry({ ...e }); },
@@ -1667,7 +1674,12 @@ if (hot && hot.snapshot) {
   if (hot.ready) hot.ready(d => { if (d && d.ed) { openEntry(d.ed.id && !S.items.some(e => e.id === d.ed.id) ? { ...d.ed, id: undefined } : d.ed); F.forEach((i, n) => { $(i).value = d.f[n]; }); } });
 }
 if (site && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const sw = navigator.serviceWorker; let had = !!sw.controller, fresh = false;
+  // Новая версия включается сама, но не посреди записи
+  const swap = () => { if (fresh && !document.querySelector('dialog[open]')) { fresh = false; location.reload(); } };
+  sw.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } had = true; });
+  document.addEventListener('close', () => setTimeout(swap, 300), true);
+  sw.register('sw.js', { updateViaCache: 'none' }).then(g => { if (!g) return; const look = () => { if (!document.hidden) { swap(); g.update().catch(() => {}); } }; document.addEventListener('visibilitychange', look); addEventListener('pageshow', look); }).catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 }
