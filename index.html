@@ -236,7 +236,7 @@ form .go,.in>.go{margin-top:20px}
       <div class="three"><button class="alt" data-a="add" data-t="in">+ Доход</button><button class="alt" data-a="add" data-t="out">− Расход</button><button class="alt" data-a="add" data-t="save">Отложить</button></div>
     </div>
     <div class="two" id="tools"><button class="alt" id="cashbtn" data-a="cash">Наличка</button><button class="alt" id="carbtn" data-a="tocar">Мой автопарк</button></div>
-    <button class="alt wide" id="tipsbtn" data-a="totips" hidden>Чаевые</button>
+    <div class="two" id="tw" hidden><button class="alt" id="tipsbtn" data-a="totips" hidden>Чаевые</button><button class="alt" id="wdbtn" data-a="wd" hidden>Вывод на карту</button></div>
     <button class="alt wide" id="paybtn" data-a="topay"></button>
     <div id="cashbox" hidden></div>
     <button class="alt wide" id="tojars" data-a="tojars" hidden></button>
@@ -334,6 +334,17 @@ form .go,.in>.go{margin-top:20px}
   <p class="err" id="f-err" role="alert" hidden></p>
   <button class="go">Считать топливо</button>
   <button type="button" class="text" id="f-off" data-a="fueloff">Не считать топливо</button>
+</form></dialog>
+<dialog id="wd" aria-labelledby="wt"><form id="wf" novalidate autocomplete="off">
+  <div class="head"><h2 id="wt">Вывод на карту</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <label for="w-sum" id="w-lab" style="margin-top:0"></label><input class="money" id="w-sum" inputmode="decimal" placeholder="0" maxlength="10">
+  <label for="w-pct">Комиссия за вывод, %</label><input id="w-pct" inputmode="decimal" placeholder="0" maxlength="5">
+  <p id="w-info" style="font-weight:600;margin-top:12px"></p>
+  <p class="lab">Запишется только комиссия. Сам вывод доходом не считается: эти деньги уже есть в заработке.</p>
+  <label for="w-date">Дата</label><input id="w-date" type="date">
+  <p class="err" id="w-err" role="alert" hidden></p>
+  <button class="go">Записать комиссию</button>
+  <button type="button" class="text" id="w-del" data-a="wdel">Удалить запись</button>
 </form></dialog>
 <dialog id="rd" aria-labelledby="rt"><form id="rf" novalidate autocomplete="off">
   <div class="head"><h2 id="rt">Вахта</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
