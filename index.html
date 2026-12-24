@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Смена</title>
+<meta name="claude:search" content="Смена is a simple income, work time and goals tracker in Russian for any job: varied daily income, hourly pay or a monthly salary. A person starts a work timer, logs income, expenses and savings, and sets goals to earn or save per day, week, month or year. A big red panel fills up like a tank. It splits each day's income into jars by the person's own rules, counts fuel by kilometres, and has a calendar and totals. Also known as an earnings diary, savings goal tracker or work hours log.">
+<meta name="description" content="Доход, рабочее время и цели. Без рекламы, подписок и регистрации.">
+<meta name="theme-color" content="#3a120b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Смена">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Sofia;src:url(fonts/cyrillic-ext.woff2);font-weight:1 1000;font-display:swap;unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+20B8,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:Sofia;src:url(fonts/cyrillic.woff2);font-weight:1 1000;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Sofia;src:url(fonts/latin-ext.woff2);font-weight:1 1000;font-display:swap;unicode-range:U+0100-02BA,U+20A0-20AB,U+20AD-20B3,U+20B5-20B7,U+20B9-20C0}
+@font-face{font-family:Sofia;src:url(fonts/latin.woff2);font-weight:1 1000;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212}
+:root{color-scheme:light;--bg:#fff;--ink:#1d0f0b;--dim:#75635d;--soft:#f6efec;--line:#e9deda;--red:#d43a10;--link:#c03109;--wine:#3a120b;--sheet:#fff;--big:Sofia,"Arial Narrow",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#160b08;--ink:#fff3ee;--dim:#b9a19a;--soft:#26150f;--line:#38211a;--link:#ff8159;--sheet:#1f110d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#160b08;--ink:#fff3ee;--dim:#b9a19a;--soft:#26150f;--line:#38211a;--link:#ff8159;--sheet:#1f110d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:active{opacity:.75}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+h1,h2,p{margin:0}
+body::before{content:"";position:fixed;z-index:4;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--wine)}
+.w{width:100%;max-width:620px;margin:0 auto;padding-inline:20px}
+
+/* hero */
+#hero{position:relative;overflow:hidden;background:var(--wine);color:#fff;height:clamp(330px,52vh,480px);padding-top:env(safe-area-inset-top,0px)}
+#fill{position:absolute;inset:0;background:var(--red);transform:translateY(94%);transition:transform 1.1s cubic-bezier(.2,.8,.2,1)}
+#fill svg{position:absolute;left:0;bottom:calc(100% - 1px);width:200%;height:22px;fill:var(--red);animation:wave 7s linear infinite}
+#fill svg+svg{opacity:.45;height:34px;animation-duration:11s;animation-direction:reverse}
+@keyframes wave{to{transform:translateX(-50%)}}
+#hero .w{position:relative;height:100%;display:flex;flex-direction:column;padding-block:12px 22px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-weight:600}
+.top button,.ico{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
+.top button{margin-right:-10px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sum{font:800 clamp(92px,31vw,168px)/.86 var(--big);letter-spacing:-.01em;margin-top:auto;white-space:nowrap}
+#sum small{font-size:.5em;font-weight:600;margin-left:.12em}
+#sum.l{font-size:clamp(76px,24vw,136px)}#sum.xl{font-size:clamp(58px,18vw,108px)}
+#sum2{font-size:17px;font-weight:600;margin-top:10px}
+#goal{display:block;text-align:left;font-size:19px;font-weight:600;line-height:1.3;margin-top:14px;min-height:44px;color:#fff}
+#goal span{display:block;font-size:16px;font-weight:400}
+
+/* today */
+.go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border-radius:18px;background:var(--red);color:#fff;font-size:19px;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.three .alt{padding:0 4px;font-size:16px}
+.wide{width:100%;margin-top:10px}
+.alt{min-height:54px;border-radius:18px;background:var(--soft);font-weight:650;font-size:17px;padding:0 14px}
+#run{display:flex;align-items:center;gap:8px}
+#clock{flex:1 0 auto;text-align:left;font:800 clamp(42px,13vw,56px)/1 var(--big);font-variant-numeric:tabular-nums}
+#run .go{width:auto;padding:0 16px;font-size:17px}
+#run .alt{height:60px;width:52px;flex:none;padding:0;display:grid;place-items:center}
+@media(max-width:350px){.duo div{padding-inline:12px}.duo b{font-size:32px!important}#clock{font-size:34px}#run .go{padding:0 12px}}
+#run.paused #clock{opacity:.45}
+#ctl{padding-top:20px}
+.facts{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px;padding-block:24px 8px}
+.facts b,.nums b{display:block;font:750 32px/1.05 var(--big);white-space:nowrap}
+@media(max-width:350px){.duo div{padding-inline:12px}.duo b{font-size:32px!important}.facts{gap:8px}.facts b{font-size:27px}.facts span{font-size:13px}}
+.facts span,.nums span{color:var(--dim);font-size:14px}
+.rows{list-style:none;margin:0;padding:0}
+.rows button{display:flex;width:100%;gap:12px;align-items:center;text-align:left;padding:13px 0;min-height:60px;border-top:1px solid var(--line)}
+.rows div{flex:1;overflow:hidden}
+.rows div b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows div span{color:var(--dim);font-size:14px}
+.rows strong{font:750 28px/1 var(--big);white-space:nowrap}
+.rows .out strong{color:var(--dim)}
+.empty{color:var(--dim);border-top:1px solid var(--line);padding:18px 0}
+.tip{display:flex;gap:8px;align-items:center;background:var(--soft);border-radius:18px;padding:10px 6px 10px 16px;margin-top:16px;font-size:15px}
+.tip p{flex:1}
+
+#mini{padding-bottom:14px}#mini:empty{display:none}
+#who,.who{background:var(--soft);border-radius:18px;padding:16px;margin-top:16px}#who b,.who b{font-size:18px}#who .chips button,.who .chips button{background:var(--ink);color:var(--bg)}
+#s-thx{background:var(--soft);border-radius:18px;padding:16px;margin-top:14px}#s-thx a{margin-top:12px;min-height:52px;text-decoration:none}
+/* goals */
+.goal{position:relative;overflow:hidden;border-radius:22px;background:var(--wine);color:#fff;margin-top:12px}
+.goal>u{position:absolute;inset:0 auto 0 0;background:var(--red)}
+.goal>button:first-of-type{position:relative;display:block;width:100%;text-align:left;padding:16px 18px;min-height:112px}
+.goal span,.goal em{display:block;font-style:normal}
+.goal span{font-weight:600;font-size:17px}
+.goal strong{display:block;font:800 46px/1.05 var(--big);margin:6px 0 4px}.goal strong small{font-size:.55em;font-weight:650}
+.goal.s em{padding-right:128px}
+.goal .put{position:absolute;right:14px;bottom:14px;min-height:44px;padding:0 16px;border-radius:22px;background:#fff;color:#3a120b;font-weight:700}
+.goal.m{border-radius:16px}.goal.m>button:first-of-type{min-height:0;padding:12px 16px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}.goal.m strong{font-size:24px;margin:0;white-space:nowrap}
+.pagehead{display:flex;justify-content:space-between;align-items:center}.pagehead h1{font:800 38px/1.05 var(--big)}
+/* jars */
+.jh{background:var(--wine);color:#fff;border-radius:22px;padding:16px 18px 18px;margin-top:12px}
+.jh strong{display:block;font:800 clamp(56px,18vw,84px)/.95 var(--big);margin:6px 0 8px;white-space:nowrap}
+.jh .meter{background:rgba(255,255,255,.2);margin-top:12px}
+#j-fuel{display:flex;align-items:center;gap:12px;margin-top:12px}#j-fuel label{flex:1;margin:0;color:var(--ink);font-weight:600}#j-fuel label span{display:block;font-weight:400;font-size:14px;color:var(--dim)}#j-km{width:112px;margin:0;text-align:right;font:750 30px/1 var(--big)}
+.jr{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.jr>button:last-child{flex:1;display:flex;align-items:center;gap:12px;text-align:left;min-height:68px;padding:10px 0}
+.jr div{flex:1}.jr b{display:block;font-weight:600;overflow-wrap:anywhere}.jr div span{display:block;color:var(--dim);font-size:14px}
+.jr strong{font:750 32px/1 var(--big);white-space:nowrap;text-align:right}.jr strong small{display:block;font:400 14px/1.3 -apple-system,system-ui,sans-serif;color:var(--dim)}
+.tick{width:48px;height:56px;margin-left:-8px;display:grid;place-items:center;flex:none}
+.tick i{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--dim);display:grid;place-items:center;color:transparent}
+.tick[aria-pressed=true] i{background:var(--red);border-color:var(--red);color:#fff}.tick i svg{width:18px;height:18px;stroke-width:3.5}.tick:disabled{opacity:.35}
+.jr em{font-style:normal;font-weight:700;color:var(--link)}
+.hot{background:var(--red);color:#fff;border-radius:18px;padding:14px 18px;margin-top:12px}.hot b{font-size:17px}.hot p{margin-top:4px;font-size:15px}
+.jr.ok strong{color:var(--dim)}
+.free{display:flex;justify-content:space-between;align-items:baseline;padding:16px 0;font-weight:600}.free strong{font:750 32px/1 var(--big)}
+.parts{margin:0;padding:0 0 8px;list-style:none}.parts li{padding:9px 0}.parts div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.parts span{white-space:nowrap}.parts u{display:block;height:8px;border-radius:4px;background:var(--red);margin-top:6px;min-width:3px}
+h3{font:800 28px/1.1 var(--big);margin:14px 0 4px}
+.day.rot{border-bottom:3px solid var(--link)}.goal.off,.jr.off{opacity:.55}
+.sv{display:grid;grid-template-columns:1fr 92px;gap:8px}
+/* cash + car */
+.cr{display:flex;align-items:center;gap:4px;padding:5px 0;border-bottom:1px solid var(--line)}
+.cr>b{width:54px;font:750 28px/1 var(--big);flex:none}
+.cr button{width:44px;height:48px;border-radius:14px;background:var(--soft);font-size:24px;font-weight:600;flex:none}
+.cr input{width:56px;flex:none;margin:0;padding:4px;text-align:center;min-height:48px;font:750 26px/1 var(--big)}
+.cr>span{flex:1;text-align:right;white-space:nowrap;font:750 24px/1 var(--big)}.cr>span small{display:block;font:400 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--dim)}
+.cr>.wide{width:auto;flex:1;margin:0;text-align:left;font:600 16px/1.3 inherit;height:auto}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}.duo div{background:var(--wine);color:#fff;border-radius:18px;padding:12px 14px}.duo div+div{background:var(--red)}
+.duo b{display:block;font:800 40px/1 var(--big);white-space:nowrap}
+#cashbox{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:18px;padding:14px 16px;margin-top:10px}
+#cashbox>button:first-child{flex:1;text-align:left}#cashbox b{display:block;font-size:17px}#cashbox span{color:var(--dim);font-size:14px}
+#cashbox .ok{min-height:44px;padding:0 16px;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600}
+.odo{background:var(--wine);color:#fff;border-radius:22px;padding:16px 18px;margin-top:8px}.odo strong{display:block;font:800 clamp(56px,17vw,80px)/.95 var(--big);margin:6px 0 2px;white-space:nowrap}
+.back{display:flex;align-items:center;gap:4px;margin-left:-10px}.back h1{font:800 38px/1.05 var(--big)}
+.pr{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}.pr>button:first-child{flex:1;min-width:0;text-align:left;padding:8px 0;min-height:56px}
+.pr b{display:block;font-size:17px;overflow-wrap:anywhere}.pr span{color:var(--dim);font-size:14px;line-height:1.35}.pr strong{font:750 26px/1 var(--big);white-space:nowrap}
+.pr .ok{min-height:44px;padding:0 14px;border-radius:22px;background:var(--soft);font-weight:600;flex:none}.pr em{font-style:normal;font-weight:600;color:var(--link)}.pr.off{opacity:.55}
+/* calendar + totals */
+.page{padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.nav{display:flex;align-items:center;justify-content:space-between}
+.nav h1{font:800 38px/1.05 var(--big);text-align:center}
+.nav button:disabled{opacity:.25}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:14px}
+.grid i{font-style:normal;text-align:center;color:var(--dim);font-size:13px;padding-bottom:4px}
+.day{aspect-ratio:1/1.22;border-radius:12px;background:var(--soft);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:6px 7px;font-size:14px;line-height:1.1;overflow:hidden}
+.day b{font:750 19px/1 var(--big);white-space:nowrap;align-self:flex-end;margin-right:-2px}
+.day.h1{background:rgba(212,58,16,.18)}.day.h2{background:rgba(212,58,16,.38)}.day.h3{background:#c2340d;color:#fff}.day.h4{background:#8f1f04;color:#fff}
+.day.now{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.day:disabled{opacity:.4;cursor:default}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--dim);font-size:14px;margin:14px 0 4px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:16px;padding:4px;margin-bottom:12px}
+.seg button{min-height:44px;border-radius:12px;font-weight:600}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.total{font:800 clamp(72px,23vw,120px)/.9 var(--big);white-space:nowrap;margin-top:20px}
+.total.l{font-size:clamp(54px,17vw,92px)}
+.sub{color:var(--dim);margin-top:8px}
+.bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:190px;margin-top:22px}
+.bars button{flex:1;height:100%;display:flex;align-items:flex-end;cursor:pointer}
+.bars button:disabled{cursor:default;opacity:1}
+.bars u{display:block;width:100%;background:var(--red);border-radius:5px 5px 0 0;min-height:3px}
+.bars .z u{background:var(--line)}
+.bars hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:2px dashed var(--ink);opacity:.55;pointer-events:none}
+.axis{display:flex;gap:3px;color:var(--dim);font-size:13px;margin-top:6px}
+.axis span{flex:1;text-align:center;overflow:visible;white-space:nowrap;display:flex;justify-content:center}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:20px 16px;padding:26px 0}
+.meter{height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin-top:18px}
+.meter u{display:block;height:100%;background:var(--red)}
+
+/* tabs, sheets */
+#tabs{position:fixed;z-index:5;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:0 max(4px,calc(50vw - 310px)) env(safe-area-inset-bottom,0px);display:grid;grid-template-columns:repeat(5,1fr)}
+@media(max-width:350px){.duo div{padding-inline:12px}.duo b{font-size:32px!important}#tabs a{font-size:11.5px!important;letter-spacing:-.2px}}
+#tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;color:var(--dim);font-size:13px;font-weight:600;text-decoration:none}
+#tabs [aria-current]{color:var(--link)}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:620px;max-height:92%;background:var(--sheet);color:var(--ink);border-radius:28px 28px 0 0;overflow-y:auto;overscroll-behavior:contain}
+dialog[open]{animation:up .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40%);opacity:.4}}
+dialog::backdrop{background:rgba(20,6,2,.6)}
+dialog form,dialog>.in{padding:14px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.head h2{font:800 32px/1.1 var(--big)}
+.head button{margin-right:-10px}
+label,.lab{display:block;color:var(--dim);font-size:15px;margin-top:14px}
+input{display:block;width:100%;min-height:52px;border:2px solid transparent;border-radius:14px;background:var(--soft);padding:8px 14px;margin-top:5px;font-size:17px;-webkit-appearance:none;appearance:none}
+input:focus{outline:0;border-color:var(--link)}
+.money{font:800 60px/1 var(--big);min-height:82px}
+input::placeholder{color:var(--dim);opacity:.6}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{min-height:44px;padding:0 15px;border-radius:22px;background:var(--soft);font-weight:600;font-size:15px}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--sheet)}
+form .go,.in>.go{margin-top:20px}
+.text{display:block;width:100%;min-height:48px;color:var(--link);font-weight:600;margin-top:6px}
+.err{color:var(--link);font-weight:600;margin-top:10px}
+#toast{position:fixed;z-index:9;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:16px;background:var(--ink);color:var(--bg);border-radius:16px;padding:4px 18px;min-height:52px;width:max-content;max-width:calc(100% - 32px)}
+#toast button{min-height:44px;font-weight:700;text-decoration:underline}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section id="v-today">
+  <div id="hero">
+    <div id="fill"><svg viewBox="0 0 800 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20V10Q50 0 100 10T200 10T300 10T400 10T500 10T600 10T700 10T800 10V20Z"/></svg><svg viewBox="0 0 800 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20V10Q100 0 200 10T400 10T600 10T800 10V20Z"/></svg></div>
+    <div class="w">
+      <div class="top"><span id="date"></span><button data-a="settings" aria-label="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
+      <h1 id="sum"></h1>
+      <p id="sum2" hidden></p>
+      <button id="goal" data-a="hero"></button>
+    </div>
+  </div>
+  <div class="w">
+    <div id="ctl">
+      <button class="go" id="start" data-a="start"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>Начать работу</button>
+      <div id="run" hidden><span id="clock"></span><button class="alt" id="pause" data-a="pause"></button><button class="go" data-a="finish">Закончить</button></div>
+      <button class="alt wide" id="podo" data-a="podo" hidden>Записать пробег на паузе</button>
+      <button class="alt wide" id="usual" data-a="usual" hidden></button>
+      <div class="three"><button class="alt" data-a="add" data-t="in">+ Доход</button><button class="alt" data-a="add" data-t="out">− Расход</button><button class="alt" data-a="add" data-t="save">Отложить</button></div>
+    </div>
+    <div class="two" id="tools"><button class="alt" id="cashbtn" data-a="cash">Наличка</button><button class="alt" id="carbtn" data-a="tocar">Машина</button></div>
+    <button class="alt wide" id="paybtn" data-a="topay"></button>
+    <div id="cashbox" hidden></div>
+    <button class="alt wide" id="tojars" data-a="tojars" hidden></button>
+    <div id="who" hidden><b>Кем работаешь?</b><p>Подберу кнопки и подписи. Потом можно поменять.</p><div class="chips" id="w-roles"></div></div>
+    <div id="whocar" class="who" hidden><b>Работаешь на машине?</b><p>Тогда появятся пробег, заправки и ремонты.</p><div class="chips"><button data-a="iscar" data-v="1">Да</button><button data-a="iscar" data-v="">Нет</button></div></div>
+    <div class="tip" id="tip" hidden><p id="tiptext"></p><button class="ico" data-a="hidetip" aria-label="Скрыть подсказку"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="facts" id="facts"></div>
+    <div id="mini"></div>
+    <div id="list"></div>
+  </div>
+</section>
+<section id="v-calendar" class="page w" hidden></section>
+<section id="v-car" class="page w" hidden></section>
+<section id="v-pay" class="page w" hidden></section>
+<section id="v-jars" class="page w" hidden>
+  <div class="pagehead"><h1>Банки</h1></div>
+  <div id="j-head"></div>
+  <div id="j-fuel"><label for="j-km">Километров за день<span id="j-liters"></span></label><input id="j-km" inputmode="decimal" placeholder="0" maxlength="6"></div>
+  <div id="j-list"></div>
+</section>
+<section id="v-goals" class="page w" hidden></section>
+<section id="v-totals" class="page w" hidden></section>
+</main>
+<nav id="tabs" aria-label="Разделы">
+  <a href="#today"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Сегодня</a>
+  <a href="#calendar"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Календарь</a>
+  <a href="#jars"><svg class="i" viewBox="0 0 24 24"><path d="M7 3.5h10M8 3.5v3.2C6 7.6 5 9 5 11v6.5a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V11c0-2-1-3.4-3-4.300V3.500M5 13.500h14"/></svg>Банки</a>
+  <a href="#goals"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg>Цели</a>
+  <a href="#totals"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg>Итоги</a>
+</nav>
+<dialog id="day" aria-label="День"><div class="in" id="dayin"></div></dialog>
+<dialog id="entry" aria-labelledby="et"><form id="ef" novalidate autocomplete="off">
+  <div class="head"><h2 id="et"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <label for="e-sum" id="e-lab"></label><input class="money" id="e-sum" inputmode="decimal" placeholder="0" maxlength="12">
+  <div id="e-time"><div class="two" style="margin-top:0"><label>Часы<input id="e-h" inputmode="numeric" placeholder="0" maxlength="2"></label><label>Минуты<input id="e-m" inputmode="numeric" placeholder="0" maxlength="3"></label></div>
+  <div class="chips"><button type="button" data-a="plus" data-m="30">+30 мин</button><button type="button" data-a="plus" data-m="60">+1 ч</button><button type="button" data-a="plus" data-m="240">+4 ч</button></div>
+  <label for="e-st">Начало работы</label><input id="e-st" type="time"></div>
+  <div id="e-tobox" class="pr"><span style="flex:1;overflow-wrap:anywhere" id="e-to"></span><a class="ok" id="e-tolink" target="_blank" rel="noopener noreferrer" style="display:grid;place-items:center;text-decoration:none;color:inherit">Открыть</a><button type="button" class="ok" data-a="copyto">Скопировать</button></div>
+  <div id="e-cashbox"><label for="e-cash" id="e-cashlab"></label><input id="e-cash" inputmode="decimal" placeholder="0" maxlength="12"><div class="chips" id="e-paid"></div></div>
+  <div id="e-odobox"><label for="e-odo">Пробег сейчас, км</label><input id="e-odo" inputmode="numeric" maxlength="7"><p class="lab" id="e-odoinfo" style="margin-top:6px"></p></div>
+  <div class="chips" id="e-svc"></div>
+  <div class="chips" id="e-cats"></div>
+  <div id="e-frombox"><p class="lab">Из какой банки</p><div class="chips" id="e-from"></div></div>
+  <label for="e-note">Заметка, если нужна</label><input id="e-note" maxlength="80">
+  <label for="e-date">Дата</label><input id="e-date" type="date">
+  <p class="err" id="e-err" role="alert" hidden></p>
+  <button class="go">Сохранить</button>
+  <button type="button" class="text" id="e-del" data-a="del">Удалить запись</button>
+  <button type="button" class="text" id="e-drop" data-a="drop">Сбросить таймер без записи</button>
+</form></dialog>
+<dialog id="gd" aria-labelledby="gt"><form id="gf" novalidate autocomplete="off">
+  <div class="head"><h2 id="gt"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="chips" id="g-kind"></div>
+  <label for="g-sum" id="g-lab"></label><input class="money" id="g-sum" inputmode="decimal" placeholder="0" maxlength="12">
+  <div class="chips" id="g-per"></div>
+  <div id="g-once"><label for="g-name">На что</label><input id="g-name" maxlength="40" placeholder="Отпуск, телефон, ремонт"><div class="two" style="margin-top:0"><label>Уже есть<input id="g-have" inputmode="decimal" placeholder="0" maxlength="12"></label><label>К какому числу<input id="g-due" type="date"></label></div></div>
+  <p class="lab">Состояние</p><div class="chips" id="g-off"></div>
+  <p class="err" id="g-err" role="alert" hidden></p>
+  <button class="go">Сохранить цель</button>
+  <button type="button" class="text" id="g-del" data-a="gdel">Удалить цель</button>
+</form></dialog>
+<dialog id="jd" aria-labelledby="jt"><form id="jf" novalidate autocomplete="off">
+  <div class="head"><h2 id="jt"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <label for="j-name" style="margin-top:0">Название</label><input id="j-name" maxlength="40" placeholder="Продукты, долги, доллары">
+  <div class="chips" id="j-names"></div>
+  <p class="lab">Когда должна быть полной</p><div class="chips" id="j-per"></div>
+  <div id="j-wdbox"><p class="lab">К какому дню недели</p><div class="chips" id="j-wd"></div></div>
+  <div id="j-mdbox"><label for="j-md">К какому числу месяца</label><input id="j-md" inputmode="numeric" placeholder="19" maxlength="2"></div>
+  <div id="j-dbox"><label for="j-due">К какой дате</label><input id="j-due" type="date"></div>
+  <div class="two" style="margin-top:0"><label>Уже в банке, <span class="c"></span><input id="j-have" inputmode="decimal" placeholder="0" maxlength="11"></label><label><span id="j-caplab"></span><input id="j-cap" inputmode="decimal" maxlength="11"></label></div>
+  <p class="lab" id="j-perhint"></p>
+  <div id="j-share"><p class="lab">Сколько класть</p><div class="chips" id="j-mode"></div>
+  <input class="money" id="j-v" inputmode="decimal" placeholder="0" maxlength="5" aria-label="Процент">
+  <p class="lab" id="j-hint"></p></div>
+  <div id="j-keepbox"><p class="lab">Когда срочно нужна другая банка</p><div class="chips" id="j-keep"></div></div>
+  <p class="lab">В какой валюте банка</p><div class="chips" id="j-cur"></div>
+  <div id="j-ratebox"><label for="j-rate" id="j-ratelab"></label><input id="j-rate" inputmode="decimal" maxlength="8" placeholder="0"></div>
+  <p class="lab">Считать отложенным в целях</p><div class="chips" id="j-goal"></div>
+  <p class="lab">Состояние</p><div class="chips" id="j-off"></div>
+  <p class="err" id="j-err" role="alert" hidden></p>
+  <button class="go">Сохранить банку</button>
+  <button type="button" class="text" id="j-up" data-a="jup">Поднять выше в списке</button>
+  <button type="button" class="text" id="j-del" data-a="jdel">Удалить банку</button>
+</form></dialog>
+<dialog id="fd" aria-labelledby="ft"><form id="ff" novalidate autocomplete="off">
+  <div class="head"><h2 id="ft">Топливо</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="two" style="margin-top:0"><label>Литров на 100 км<input id="f-l" inputmode="decimal" placeholder="8" maxlength="5"></label><label>Цена литра, <span class="c"></span><input id="f-p" inputmode="decimal" placeholder="0" maxlength="7"></label></div>
+  <p class="lab">Каждый день вписываешь километры, и сумма на топливо откладывается первой. Заправки в расходах с ней не складываются.</p>
+  <p class="err" id="f-err" role="alert" hidden></p>
+  <button class="go">Считать топливо</button>
+  <button type="button" class="text" id="f-off" data-a="fueloff">Не считать топливо</button>
+</form></dialog>
+<dialog id="vd" aria-labelledby="vt"><form id="vf" novalidate autocomplete="off">
+  <div class="head"><h2 id="vt">Сервисы и комиссия</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="lab" style="margin-top:0">Комиссия вычитается из дохода до раскладки по банкам. Если её нет, оставь пусто.</p>
+  <div id="v-rows"></div>
+  <p class="err" id="v-err" role="alert" hidden></p>
+  <button class="go">Сохранить</button>
+</form></dialog>
+<dialog id="rd" aria-labelledby="rt"><form id="rf" novalidate autocomplete="off">
+  <div class="head"><h2 id="rt">Вахта</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="chips" id="r-kind" style="margin-top:0"></div>
+  <div id="r-body"><label for="r-start">Первый день вахты</label><input id="r-start" type="date">
+  <div id="r-cyc"><div class="chips" id="r-pre"></div><div class="two" style="margin-top:0"><label>Дней на вахте<input id="r-on" inputmode="numeric" maxlength="3" placeholder="14"></label><label>Дней дома<input id="r-offd" inputmode="numeric" maxlength="3" placeholder="14"></label></div></div>
+  <div id="r-once" class="two" style="margin-top:0"><label>Сколько дней<input id="r-days" inputmode="numeric" maxlength="3" placeholder="30"></label><label>Последний день<input id="r-end" type="date"></label></div></div>
+  <p class="err" id="r-err" role="alert" hidden></p>
+  <button class="go">Сохранить</button>
+</form></dialog>
+<dialog id="od" aria-labelledby="ot"><form id="of" novalidate autocomplete="off">
+  <div class="head"><h2 id="ot"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <label for="o-v" style="margin-top:0">Пробег на одометре, км</label><input class="money" id="o-v" inputmode="numeric" placeholder="0" maxlength="7">
+  <div class="chips" id="o-last"></div>
+  <p class="err" id="o-err" role="alert" hidden></p>
+  <button class="go" id="o-go"></button>
+  <button type="button" class="text" id="o-skip" data-a="oskip"></button>
+</form></dialog>
+<dialog id="cd" aria-labelledby="ct"><form id="cf" novalidate autocomplete="off">
+  <div class="head"><h2 id="ct"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="c-fix"><div class="chips" id="c-cats" style="margin-top:0"></div><label for="c-part">Что сделали</label><input id="c-part" maxlength="60" placeholder="Колодки, диски, масло"></div>
+  <label for="c-sum" id="c-sumlab"></label><input class="money" id="c-sum" inputmode="decimal" placeholder="0" maxlength="10">
+  <div id="c-fuel"><div class="two" style="margin-top:0"><label>Цена литра, <span class="c"></span><input id="c-p" inputmode="decimal" placeholder="0" maxlength="7"></label><label>Литров<input id="c-l" inputmode="decimal" placeholder="0" maxlength="7"></label></div>
+  <p class="lab">Бак</p><div class="chips" id="c-full"></div><p class="lab">Расход считается между двумя заправками до полного бака.</p></div>
+  <label for="c-odo">Пробег на одометре, км</label><input id="c-odo" inputmode="numeric" maxlength="7">
+  <div id="c-nextbox"><label for="c-next">Напомнить через, км</label><input id="c-next" inputmode="numeric" maxlength="6" placeholder="Например 10000"></div>
+  <div id="c-placebox"><label for="c-place">СТО или комментарий</label><input id="c-place" maxlength="80"></div>
+  <div id="c-paidbox"><p class="lab">Чем платишь</p><div class="chips" id="c-paid"></div></div>
+  <div id="c-frombox"><p class="lab">Из какой банки</p><div class="chips" id="c-from"></div></div>
+  <label for="c-date">Дата</label><input id="c-date" type="date">
+  <p class="err" id="c-err" role="alert" hidden></p>
+  <button class="go">Сохранить</button>
+  <button type="button" class="text" id="c-del" data-a="del">Удалить запись</button>
+</form></dialog>
+<dialog id="bd" aria-labelledby="bt"><form id="bf" novalidate autocomplete="off">
+  <div class="head"><h2 id="bt"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <label for="b-name" style="margin-top:0">За что</label><input id="b-name" maxlength="40" placeholder="Аренда, связь, кредит">
+  <div class="chips" id="b-names"></div>
+  <label for="b-sum" id="b-lab"></label><input class="money" id="b-sum" inputmode="decimal" placeholder="0" maxlength="12">
+  <div class="chips" id="b-vary"></div>
+  <p class="lab">Как часто</p><div class="chips" id="b-per"></div>
+  <label for="b-due">Ближайший платёж</label><input id="b-due" type="date">
+  <label for="b-to">Куда платить</label><input id="b-to" maxlength="120" placeholder="Лицевой счёт, карта или ссылка">
+  <p class="lab">Откуда платить</p><div class="chips" id="b-jar"></div>
+  <p class="lab" id="b-hint"></p>
+  <p class="err" id="b-err" role="alert" hidden></p>
+  <button class="go">Сохранить</button>
+  <button type="button" class="text" id="b-del" data-a="bdel">Удалить платёж</button>
+</form></dialog>
+<dialog id="dd" aria-labelledby="dt"><form id="df" novalidate autocomplete="off">
+  <div class="head"><h2 id="dt"></h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="chips" id="d-dir" style="margin-top:0"></div>
+  <label for="d-who" id="d-wholab"></label><input id="d-who" maxlength="40">
+  <label for="d-sum" id="d-lab"></label><input class="money" id="d-sum" inputmode="decimal" placeholder="0" maxlength="12">
+  <label for="d-due">Вернуть до, если есть срок</label><input id="d-due" type="date">
+  <div id="d-pays"></div>
+  <p class="err" id="d-err" role="alert" hidden></p>
+  <button class="go">Сохранить</button>
+  <button type="button" class="text" id="d-del" data-a="ddel">Удалить долг</button>
+</form></dialog>
+<dialog id="cash" aria-labelledby="ht"><div class="in" id="cash-in"></div></dialog>
+<dialog id="set" aria-labelledby="st"><div class="in">
+  <div class="head"><h2 id="st">Настройки</h2><button class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="lab" style="margin-top:0">Язык</p><div class="chips" id="s-lang"></div>
+  <p class="lab">Кем работаю</p><div class="chips" id="s-role"></div>
+  <div class="two"><button class="alt" data-a="svcs">Сервисы и комиссия</button><button class="alt" data-a="rot">Вахта</button></div>
+  <p class="lab">Как тебе платят</p><div class="chips" id="s-mode"></div>
+  <div id="s-pay"><div class="two" style="margin-top:0"><label><span id="s-plab"></span><input id="s-rate" inputmode="decimal" placeholder="0" maxlength="11"></label><label>Часов в день<input id="s-hours" inputmode="decimal" placeholder="8" maxlength="4"></label></div>
+  <div id="s-gr"><p class="lab">График</p><div class="chips" id="s-week"></div></div><p class="lab" id="s-info"></p></div>
+  <p class="lab">Работаю на машине</p><div class="chips" id="s-car"></div>
+  <p class="lab">Валюта</p><div class="chips" id="s-cur"></div>
+  <p class="lab">Вторая валюта для сверки</p><div class="chips" id="s-cur2"></div>
+  <div id="s-r2box"><label for="s-r2" id="s-r2lab"></label><input id="s-r2" inputmode="decimal" maxlength="8" placeholder="0"></div>
+  <button class="go" data-a="saveset">Готово</button>
+  <button class="text" id="s-share" data-a="share">Отправить приложение другу</button>
+  <div id="s-thx" hidden><p><b>Нравится приложение?</b> Оно бесплатное. Если хочешь, поддержи автора любой суммой.</p><a class="go" id="s-pay-link" target="_blank" rel="noopener noreferrer">Сказать спасибо</a></div>
+  <p class="lab">Записи хранятся только на этом телефоне. Чтобы не потерять их или перенести, сохрани копию файлом.</p>
+  <div class="two"><button class="alt" data-a="savefile">Сохранить файл</button><button class="alt" data-a="openfile">Открыть файл</button></div>
+  <input type="file" id="s-file" accept=".json,application/json,text/plain" hidden aria-label="Файл копии">
+  <div class="two"><button class="alt" data-a="copy">Скопировать текстом</button><button class="alt" data-a="restore">Вставить текст</button></div>
+  <div id="s-imp" hidden><label for="s-text">Вставь сюда текст копии. Он заменит текущие записи.</label><input id="s-text"><p class="err" id="s-err" role="alert" hidden></p><button class="text" data-a="import">Восстановить</button></div>
+  <button class="text" id="s-wipe" data-a="wipe">Удалить все данные</button>
+</div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="uk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
