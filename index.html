@@ -114,6 +114,21 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 h3{font:800 28px/1.1 var(--big);margin:14px 0 4px}
 .day.rot{border-bottom:3px solid var(--link)}.goal.off,.jr.off{opacity:.55}
 .sv{display:grid;grid-template-columns:1fr 92px;gap:8px}
+/* guide */
+.top>div{display:flex}.top>div button{width:44px;height:44px;display:grid;place-items:center}
+#steps{background:var(--soft);border-radius:22px;padding:14px 16px 8px;margin-top:14px}#steps .hd{display:flex;align-items:center;justify-content:space-between}#steps .hd b{font:800 26px/1.1 var(--big)}
+.st{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;text-align:left;font-size:17px;font-weight:600;border-top:1px solid var(--line)}
+.st i{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid var(--dim);display:grid;place-items:center;color:transparent}.st i svg{width:16px;height:16px}
+.st.ok{color:var(--dim);font-weight:400}.st.ok i{background:var(--red);border-color:var(--red);color:#fff}
+#hint{background:var(--soft);border-radius:18px;padding:12px 16px 6px;margin:10px 0 14px}#hint p{line-height:1.45}#hint div{display:flex;gap:18px}#hint button{min-height:44px;font-weight:600;color:var(--link)}
+#v-help details{border-bottom:1px solid var(--line)}#v-help summary{list-style:none;cursor:pointer;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:18px;font-weight:600}
+#v-help summary::-webkit-details-marker{display:none}#v-help summary svg{flex:none;transition:transform .2s;color:var(--dim)}#v-help details[open] summary svg{transform:rotate(180deg)}
+#v-help ol,#v-help ul{margin:0 0 12px;padding-left:22px;line-height:1.5}#v-help li{padding:3px 0}#v-help details p{margin:0 0 12px;line-height:1.5}
+#in-art{background:var(--wine);color:#fff;border-radius:22px;height:168px;overflow:hidden;position:relative;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;margin-bottom:16px}
+#in-art u{position:absolute;left:0;right:0;bottom:0;background:var(--red)}#in-art>*{position:relative}#in-art>u{position:absolute}
+#in-art strong{font:800 76px/1 var(--big)}#in-art div{display:flex;justify-content:space-between;font-size:18px;font-weight:600;padding:6px 0}#in-art div b{font:750 26px/1 var(--big)}
+#in-t{font:800 34px/1.05 var(--big)}#in-p{font-size:18px;line-height:1.45;margin-top:10px}
+#in-dots{display:flex;gap:6px;align-items:center}#in-dots i{width:8px;height:8px;border-radius:4px;background:var(--line)}#in-dots i.on{width:24px;background:var(--red)}
 /* cash + car */
 .cr{display:flex;align-items:center;gap:4px;padding:5px 0;border-bottom:1px solid var(--line)}
 .cr>b{width:54px;font:750 28px/1 var(--big);flex:none}
@@ -198,7 +213,7 @@ form .go,.in>.go{margin-top:20px}
   <div id="hero">
     <div id="fill"><svg viewBox="0 0 800 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20V10Q50 0 100 10T200 10T300 10T400 10T500 10T600 10T700 10T800 10V20Z"/></svg><svg viewBox="0 0 800 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20V10Q100 0 200 10T400 10T600 10T800 10V20Z"/></svg></div>
     <div class="w">
-      <div class="top"><span id="date"></span><button data-a="settings" aria-label="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div>
+      <div class="top"><span id="date"></span><div><button data-a="help" aria-label="Как пользоваться"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.700 2.200c-.8.45-1.200 1-1.200 1.800M12 16.700v.1"/></svg></button><button data-a="settings" aria-label="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></div>
       <h1 id="sum"></h1>
       <p id="sum2" hidden></p>
       <button id="goal" data-a="hero"></button>
@@ -206,6 +221,7 @@ form .go,.in>.go{margin-top:20px}
   </div>
   <div class="w">
     <div id="ctl">
+      <div id="steps" style="margin:0 0 14px" hidden></div>
       <button class="go" id="start" data-a="start"><svg class="i" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>Начать работу</button>
       <div id="run" hidden><span id="clock"></span><button class="alt" id="pause" data-a="pause"></button><button class="go" data-a="finish">Закончить</button></div>
       <button class="alt wide" id="podo" data-a="podo" hidden>Записать пробег на паузе</button>
@@ -226,6 +242,7 @@ form .go,.in>.go{margin-top:20px}
 </section>
 <section id="v-calendar" class="page w" hidden></section>
 <section id="v-car" class="page w" hidden></section>
+<section id="v-help" class="page w" hidden></section>
 <section id="v-pay" class="page w" hidden></section>
 <section id="v-jars" class="page w" hidden>
   <div class="pagehead"><h1>Банки</h1></div>
@@ -291,6 +308,7 @@ form .go,.in>.go{margin-top:20px}
   <p class="lab">В какой валюте банка</p><div class="chips" id="j-cur"></div>
   <div id="j-ratebox"><label for="j-rate" id="j-ratelab"></label><input id="j-rate" inputmode="decimal" maxlength="8" placeholder="0"></div>
   <p class="lab">Считать отложенным в целях</p><div class="chips" id="j-goal"></div>
+  <p class="lab">«Да» выбирай для накоплений. Для продуктов, аренды и долгов оставь «Нет».</p>
   <p class="lab">Состояние</p><div class="chips" id="j-off"></div>
   <p class="err" id="j-err" role="alert" hidden></p>
   <button class="go">Сохранить банку</button>
@@ -372,9 +390,16 @@ form .go,.in>.go{margin-top:20px}
   <button type="button" class="text" id="d-del" data-a="ddel">Удалить долг</button>
 </form></dialog>
 <dialog id="cash" aria-labelledby="ht"><div class="in" id="cash-in"></div></dialog>
+<dialog id="intro" aria-labelledby="in-t"><div class="in">
+  <div class="head"><div id="in-dots" aria-hidden="true"></div><button class="text" style="width:auto;margin:0;padding:0 4px" data-a="close" id="in-skip">Пропустить</button></div>
+  <div id="in-art"></div>
+  <h2 id="in-t" tabindex="-1" autofocus style="outline:0"></h2><p id="in-p"></p><div class="chips" id="in-x"></div>
+  <button class="go" id="in-go" data-a="innext" style="margin-top:20px"></button>
+</div></dialog>
 <dialog id="set" aria-labelledby="st"><div class="in">
   <div class="head"><h2 id="st">Настройки</h2><button class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="lab" style="margin-top:0">Язык</p><div class="chips" id="s-lang"></div>
+  <button class="alt wide" style="margin-top:0" data-a="help">Как пользоваться</button>
+  <p class="lab">Язык</p><div class="chips" id="s-lang"></div>
   <p class="lab">Кем работаю</p><div class="chips" id="s-role"></div>
   <div class="two"><button class="alt" data-a="svcs">Сервисы и комиссия</button><button class="alt" data-a="rot">Вахта</button></div>
   <p class="lab">Как тебе платят</p><div class="chips" id="s-mode"></div>
