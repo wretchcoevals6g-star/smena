@@ -89,7 +89,7 @@ function clean(d) {
     ...(e.type === 'out' && ['fuel', 'fix'].includes(e.kind) ? { kind: e.kind, l: pos(e.l, 1000), full: e.full === true, car: okId(e.car) ? e.car : 'car1', nextM: Math.round(pos(e.nextM, 240)), odo: Math.round(pos(e.odo, 9999999)), cat: FIX.includes(e.cat) ? e.cat : 'Другое', place: String(e.place || '').slice(0, 80) } : {})
   }));
   if (d.role in ROLES && typeof d.role === 'string') o.role = d.role;
-  if (Array.isArray(d.svcs)) o.svcs = d.svcs.filter(x => x && x.name).slice(0, 6).map(x => ({ name: String(x.name).slice(0, 24), pct: pos(x.pct, 90) }));
+  if (Array.isArray(d.svcs)) o.svcs = d.svcs.filter(x => x && x.name).slice(0, 6).map(x => ({ name: String(x.name).slice(0, 24), pct: pos(x.pct, 90), wd: pos(x.wd, 90) }));
   const w = d.rot;
   if (w && isDate(w.start)) { if (isDate(w.end) && w.end >= w.start) o.rot = { start: w.start, end: w.end }; else if (w.on >= 1 && w.off >= 1) o.rot = { start: w.start, on: Math.round(pos(w.on, 365)), off: Math.round(pos(w.off, 365)) }; }
   if (d.cur2 && CURS.includes(d.cur2.c)) o.cur2 = { c: d.cur2.c, rate: pos(d.cur2.rate, 1e6) };
@@ -603,8 +603,9 @@ function drawHint() {
 // Справка: [ключ, заголовок, текст, переход]
 const HELP = () => [
   ['start', tr('С чего начать'), T`<ol><li>Выбери в настройках, кем работаешь.</li><li>После работы нажми «+ Доход» и впиши сумму.</li><li>Открой «Банки» и выбери, на что копить.</li><li>Поставь цель на день или месяц.</li></ol><p>Этого достаточно. Остальное включай, когда понадобится.</p>`],
-  ...(S.car || S.role === 'taxi' ? [['park', tr('Такси: комиссия и аренда машины'), T`<p>Сделай то, что подходит тебе:</p><ul><li><b>Парк или сервис берёт процент.</b> Открой «Сервисы и комиссия». Впиши название парка или сервиса и рядом общий процент. Например, сервис берёт 20, а парк 5 – впиши 25.</li><li><b>Парку платишь за машину раз в неделю или месяц.</b> Открой «Платежи и долги», добавь платёж «Аренда авто», сумму и дату. Выбери «Копить в новую банку», и деньги будут откладываться заранее.</li><li><b>Платишь за машину каждый день.</b> Нажми «− Расход» и выбери «Аренда авто».</li></ul><p>Когда вносишь доход, выбери под суммой парк или сервис. Комиссия вычтется сама.</p><p>Если парк отдаёт деньги уже без комиссии, процент не вписывай, а в доход пиши то, что получаешь на руки.</p>`, 'svcs']] : []),
+  ...(S.car || S.role === 'taxi' ? [['park', tr('Такси: комиссия и аренда машины'), T`<p>Сделай то, что подходит тебе:</p><ul><li><b>Парк или сервис берёт процент.</b> Открой «Сервисы и комиссия». Впиши название парка или сервиса и рядом общий процент. Например, сервис берёт 20, а парк 5 – впиши 25.</li><li><b>Парку платишь за машину раз в неделю или месяц.</b> Открой «Платежи и долги», добавь платёж «Аренда авто», сумму и дату. Выбери «Копить в новую банку», и деньги будут откладываться заранее.</li><li><b>Платишь за машину каждый день.</b> Нажми «− Расход» и выбери «Аренда авто».</li></ul><p>Когда вносишь доход, выбери под суммой парк или сервис. Комиссия вычтется сама.</p><p><b>Сервис берёт процент за вывод на карту.</b> Впиши его в поле «Вывод, %». Он считается только с безнала, наличные не трогает.</p><p>Если парк отдаёт деньги уже без комиссии, процент не вписывай, а в доход пиши то, что получаешь на руки.</p>`, 'svcs']] : []),
   ['income', tr('Доход, расход и таймер'), T`<ul><li><b>+ Доход</b>: впиши весь заработок за день, наличные и карту вместе.</li><li><b>− Расход</b>: еда, топливо, покупки.</li><li><b>Начать работу</b>: таймер считает время. В конце нажми «Закончить» и впиши сумму.</li><li>Есть ошибка? Нажми на запись, чтобы исправить или удалить.</li></ul>`],
+  ['tips', tr('Чаевые'), T`<ul><li>На экране «Сегодня» нажми «Чаевые» и выбери сумму.</li><li>Клиент не взял сдачу? Запиши её сюда. В кассу за день не добавляй, иначе посчитается дважды.</li><li>Комиссия с чаевых не берётся, а в банки они раскладываются вместе с доходом.</li></ul>`, 'tips'],
   ['jars', tr('Банки: как делятся деньги'), T`<p>Банка в приложении – это подсказка, сколько отложить. Сами деньги лежат в твоём банке, приложение их не переводит.</p><ol><li>Добавь доход за день.</li><li>Открой «Банки» и посмотри суммы.</li><li>Переведи их в своём банке.</li><li>Отметь банки галочкой или нажми «Всё переведено».</li></ol><p>«Больше», «Обычно» и «Меньше» решают, какую часть получит банка.</p>`, 'jars'],
   ['dates', tr('Банка со сроком'), T`<ul><li><b>Обязательно к дате</b>: аренда или кредит. Берёт деньги первой. Если времени мало, остальные банки ждут.</li><li><b>Хочу к дате</b>: отпуск или машина. Копит понемногу и показывает, успеваешь ли ты.</li><li><b>Каждый месяц</b> или <b>каждую неделю</b>: после срока банка начинает с нуля.</li></ul><p>Если банка «на паузе», значит, сейчас важнее обязательный платёж. Потом она продолжит сама.</p>`, 'jars'],
   ['pay', tr('Платежи и долги'), T`<ul><li>Добавь платёж, сумму и дату. Приложение покажет его на главном экране за три дня до срока.</li><li>Выбери «Копить в новую банку», чтобы собрать деньги заранее.</li><li>Когда заплатишь, нажми «Оплатить», и срок перейдёт на следующий раз.</li><li>В долгах видно, сколько осталось вернуть тебе и сколько вернуть должны тебе.</li></ul>`, 'pay'],
@@ -663,6 +664,29 @@ const openBills = () => S.bills.filter(b => !b.done).sort((a, b) => a.due < b.du
 function nearest() {
   return [...openBills().map(b => ({ name: b.name, sum: b.sum, due: b.due })), ...S.debts.filter(d => d.dir === 'me' && d.due && owed(d)).map(d => ({ name: d.who, sum: owed(d), due: d.due }))].sort((a, b) => a.due < b.due ? -1 : 1)[0];
 }
+let tipCard = false;
+function drawTips() {
+  const t = today(), [wa, wb] = bounds('week').map(iso), m = t.slice(0, 7), map = byDay(), l = S.items.filter(isTip).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at);
+  const wk = tipsOf(d => d >= wa && d <= wb), mo = tipsOf(d => d.startsWith(m)), days = Object.keys(map).filter(k => k.startsWith(m) && map[k].inc).length;
+  $('v-tips').innerHTML = T`<div class="back"><button class="ico" data-a="home" aria-label="Назад">${BACK}</button><h1>Чаевые</h1></div>
+  <div class="odo"><span>Сегодня</span><strong>${money(tipsOf(d => d === t))}</strong></div>
+  <p class="lab">Как дали</p><div class="chips" id="t-how"></div>
+  <p class="lab">Нажми на сумму, и она запишется</p><div class="chips">${[10, 20, 50, 100, 200].map(x => `<button data-a="tipadd" data-v="${x}">+${x}</button>`).join('')}</div>
+  <form id="tf" novalidate autocomplete="off"><label for="t-sum">Другая сумма, ${S.cur}</label><input id="t-sum" inputmode="decimal" placeholder="0" maxlength="9"><p class="err" id="t-err" role="alert" hidden></p><button class="go" style="margin-top:12px">Добавить чаевые</button></form>
+  <p class="sub" style="margin-top:14px">Чаевые прибавляются к доходу, комиссия с них не берётся. В кассу за день их не вписывай.</p>
+  ${l.length ? T`<div class="nums"><div><b>${money(wk)}</b><span>за эту неделю</span></div><div><b>${money(mo)}</b><span>за этот месяц</span></div>${mo ? T`<div><b>${whole(mo / days)}</b><span>в среднем за рабочий день</span></div>` : ''}</div>
+  <h3>Записи</h3><ul class="rows">${l.slice(0, 30).map(e => `<li><button class="in" data-a="edit" data-id="${e.id}"><div><b>${e.date === t ? tr('Сегодня') : nice(e.date)}</b><span>${e.cash ? tr('Наличными') : tr('На карту')}</span></div><strong>${money(e.sum)}</strong></button></li>`).join('')}</ul>` : ''}`;
+  seg('t-how', [['', tr('Наличными')], ['1', tr('На карту')]], tipCard ? '1' : '', 'tiphow');
+}
+function addTip(sum) {
+  const e = { id: newId(), type: 'in', sum: Math.round(sum * 100) / 100, min: 0, date: today(), note: tr('Чаевые'), goal: '', cash: tipCard ? 0 : Math.round(sum * 100) / 100, at: Date.now() };
+  S.items.push(e); save(); toast(tr('Чаевые записаны: ') + money(e.sum), () => { S.items = S.items.filter(x => x.id !== e.id); });
+}
+$('v-tips').addEventListener('submit', ev => {
+  ev.preventDefault(); const v = toNum($('t-sum').value || 0);
+  if (!(v >= .01 && v <= 1e6)) return fail('t-err', tr('Впиши сумму.'));
+  addTip(v);
+});
 function drawPayPage() {
   const l = openBills(), end = iso(bounds('month')[1]), soonSum = l.reduce((a, b) => { let s = 0; for (let d = b.due, i = 0; d <= end && i < 60; i++) { s += b.sum; if (b.per === 'once') break; d = nextDue(b, d); } return a + s; }, 0);
   const row = b => { const j = S.jars.find(x => x.id === b.jar); return T`<div class="pr"><button data-a="bill" data-id="${b.id}"><b>${esc(b.name)}</b><span>${when(b.due)}${j ? T`<br>В банке «${esc(j.name)}» ${whole(held(j, today()))}` : ''}</span></button><strong>${b.vary ? '≈ ' : ''}${money(b.sum)}</strong><button class="ok" data-a="paybill" data-id="${b.id}">Оплатить</button></div>`; };
@@ -792,9 +816,10 @@ function drawToday() {
 }
 function drawList() {
   $('list').innerHTML = rowsHtml(today()) || tr('<p class="empty">Сегодня записей ещё нет. Нажми «Начать работу» или добавь доход вручную.</p>');
-  const r = hourRate(), u = r && !S.timer && !S.items.some(e => e.type === 'in' && e.date === today());
+  const r = hourRate(), u = r && !S.timer && !S.items.some(e => e.type === 'in' && !isTip(e) && e.date === today());
   $('usual').hidden = !u; if (u) $('usual').textContent = T`Записать обычный день: ${whole(r * S.pay.hours)}`;
   { const on = drawSteps(); $('who').hidden = !!S.pay || on; } $('whocar').hidden = !S.pay || S.car !== null;
+  { const x = tipsOf(d => d === today()); $('tipsbtn').hidden = !['taxi', 'courier'].includes(S.role) && !S.items.some(isTip); $('tipsbtn').textContent = x ? T`Чаевые сегодня ${money(x)}` : tr('Чаевые'); }
   $('podo').hidden = !(S.car && S.timer && S.timer.hold && !S.timer.pOdo);
   { const s0 = urgent(); $('carbtn').textContent = !s0 ? tr('Мой автопарк') : (S.cars.length > 1 ? carName(s0.car) + ': ' : '') + (s0.late ? tr('пора менять, ') + s0.name.toLowerCase() : s0.name + ' ' + (s0.left !== null && s0.left <= Math.max(300, s0.e.next * .1) ? tr('через ') + kmNum(s0.left) : inDays(s0.days))); }
   if (!S.pay) $('w-roles').innerHTML = roleChips('who');
@@ -875,6 +900,7 @@ function drawTotals() {
   const sv = group('in', e => e.svc || (S.svcs.length ? tr('Без сервиса') : '')), ex = group('out', e => e.kind === 'fix' ? tr('Ремонт') : e.kind === 'fuel' ? tr('Топливо') : e.note || tr('Без названия'));
   const more = bars2(tr('Откуда деньги'), sv.some(x => x[0] !== tr('Без сервиса')) ? sv : []) + bars2(tr('На что ушло'), ex.length > 7 ? [...ex.slice(0, 6), [tr('Остальное'), ex.slice(6).reduce((x, y) => x + y[1], 0)]].sort((x, y) => y[1] - x[1]) : ex);
   if (r.save) f.push([money(r.save), tr('отложено')]);
+  { const x = tipsOf(inPer); if (x) f.push([money(x), tr('чаевые')]); }
   const fk = Object.keys(S.km).filter(k => k >= days[0] && k <= days[days.length - 1] || per === 'year' && k.startsWith(title + '-'));
   if (fk.length) { const km = fk.reduce((s, k) => s + S.km[k].km, 0); if (km && !fk.some(k => S.km[k].cost)) f.push([kmNum(km), tr('за работу')]); else if (km) f.push([whole(fk.reduce((s, k) => s + S.km[k].cost, 0)), T`топливо на ${num(Math.round(km))} км`]); }
   if (r.best) f.push([money(r.best.v), tr('лучший день, ') + parse(r.best.k).getDate() + ' ' + MONG[parse(r.best.k).getMonth()]]);
@@ -910,12 +936,13 @@ function drawTip() {
 let lastDay = '', tipKind = '';
 function render() {
   lastDay = today();
-  for (const x of ['today', 'car', 'pay', 'help', 'calendar', 'jars', 'goals', 'totals']) $('v-' + x).hidden = x !== tab;
-  document.querySelectorAll('#tabs a').forEach(a => a.hash === '#' + (['car', 'pay', 'help'].includes(tab) ? 'today' : tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  for (const x of ['today', 'car', 'pay', 'tips', 'help', 'calendar', 'jars', 'goals', 'totals']) $('v-' + x).hidden = x !== tab;
+  document.querySelectorAll('#tabs a').forEach(a => a.hash === '#' + (['car', 'pay', 'tips', 'help'].includes(tab) ? 'today' : tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (tab === 'today') { drawToday(); drawList(); drawTip(); }
   if (tab === 'calendar') drawCal();
   if (tab === 'car') drawCar();
   if (tab === 'pay') drawPayPage();
+  if (tab === 'tips') drawTips();
   if (tab === 'help') drawHelp();
   if (tab === 'jars') drawJars();
   if (tab === 'goals') drawGoals();
@@ -925,7 +952,7 @@ function render() {
 }
 function route() {
   const [h, sub] = location.hash.slice(1).split('/'); if (viewCar !== (sub || '')) hist = ''; viewCar = h === 'car' && sub ? sub : '';
-  tab = ['car', 'pay', 'help', 'calendar', 'jars', 'goals', 'totals'].includes(h) ? h : 'today';
+  tab = ['car', 'pay', 'tips', 'help', 'calendar', 'jars', 'goals', 'totals'].includes(h) ? h : 'today';
   if (tab !== 'jars') jDate = '';
   render(); scrollTo(0, 0);
   if (tab === 'help') { document.querySelectorAll('#v-help details').forEach(x => { x.open = x.id === 'h-' + helpAt; }); if (helpAt) $('h-' + helpAt).scrollIntoView({ block: 'center' }); }
@@ -963,6 +990,20 @@ function openEntry(o) {
   if (!o.id) $('e-sum').focus();
 }
 const jarChips = (id, v, a) => seg(id, [['', tr('Не из банки')], ...S.jars.map(j => [j.id, esc(j.name)])], v || '', a);
+// Комиссия сервиса – со всей суммы, за вывод – только с безнала, который остался после неё
+function feeOf(v, sum, cash) {
+  const pct = Math.round(sum * v.pct) / 100, wd = Math.round(Math.max(0, sum - cash - pct) * (v.wd || 0)) / 100;
+  return { pct, wd, all: Math.round((pct + wd) * 100) / 100 };
+}
+const isTip = e => e.type === 'in' && ['Чаевые', UK['Чаевые']].includes(e.note);
+const tipsOf = f => S.items.reduce((a, e) => a + (isTip(e) && f(e.date) ? e.sum : 0), 0);
+function feeInfo() {
+  const inn = ed.type === 'in', l = [], v = inn && S.svcs.find(x => x.name === ed.svc), sum = toNum($('e-sum').value || 0), cash = useCash() ? toNum($('e-cash').value || 0) : ed.cash || 0;
+  if (v && sum > 0 && cash >= 0 && cash <= sum) { const f = feeOf(v, sum, cash); if (f.all) l.push([f.pct && tr('Комиссия ') + money(f.pct), f.wd && tr('вывод ') + money(f.wd), tr('останется ') + money(sum - f.all)].filter(Boolean).join(', ')); }
+  const t = inn && !ed.id && !['Чаевые', UK['Чаевые']].includes($('e-note').value.trim()) ? tipsOf(d => d === $('e-date').value) : 0;
+  if (t) l.push(T`Чаевые ${money(t)} уже записаны отдельно, сюда их не вписывай.`);
+  $('e-fee').hidden = !l.length; $('e-fee').innerHTML = l.join('<br>');
+}
 function drawPick() {
   const inn = ed.type === 'in';
   $('e-svc').hidden = !inn || !S.svcs.length;
@@ -970,6 +1011,7 @@ function drawPick() {
   $('e-cashbox').hidden = !(inn || ed.type === 'out') || !useCash(); $('e-cash').hidden = !inn; $('e-paid').hidden = inn;
   $('e-cashlab').textContent = inn ? tr('Из них наличными, ') + S.cur : tr('Чем платишь'); seg('e-paid', PAID, ed.paid || '', 'epaid');
   $('e-frombox').hidden = ed.type !== 'out' || !S.jars.length; jarChips('e-from', ed.from, 'efrom');
+  feeInfo();
 }
 // Про наличные спрашиваем только тех, кто с ними работает
 const useCash = () => ['taxi', 'courier'].includes(S.role) || Object.keys(S.cash).length > 0 || S.items.some(e => e.cash);
@@ -1010,7 +1052,7 @@ $('ef').onsubmit = ev => {
   }
   if (!old && ed.debt) e.debt = ed.debt;
   if (!old && ed.bill) { e.bill = ed.bill; e.was = S.bills.find(x => x.id === ed.bill).due; }
-  if (ed.type === 'in') { const v = S.svcs.find(x => x.name === ed.svc); e.svc = ed.svc || ''; e.fee = v ? Math.round(e.sum * v.pct) / 100 : old && ed.svc && old.sum ? Math.round(old.fee / old.sum * e.sum * 100) / 100 : 0; }
+  if (ed.type === 'in') { const v = S.svcs.find(x => x.name === ed.svc); e.svc = ed.svc || ''; e.fee = v ? feeOf(v, e.sum, e.cash).all : old && ed.svc && old.sum ? Math.round(old.fee / old.sum * e.sum * 100) / 100 : 0; }
   if (old) Object.assign(old, e); else S.items.push({ id: newId(), type: ed.type, at: Date.now(), ...e, ...(km ? { km } : {}) });
   if (!old && e.bill) payBill(S.items[S.items.length - 1]);
   if (km) addKm(date, km);
@@ -1021,29 +1063,29 @@ $('ef').onsubmit = ev => {
 $('e-note').oninput = chips;
 $('e-sum').oninput = () => { auto = false; };
 $('e-h').oninput = $('e-m').oninput = autoSum;
-$('ef').addEventListener('input', () => { $('e-err').hidden = true; });
+$('ef').addEventListener('input', () => { $('e-err').hidden = true; feeInfo(); });
 
 /* ---------- роль, сервисы, вахта, вторая валюта ---------- */
 const roleChips = a => Object.entries(ROLES).map(([k, r]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${S.role === k}">${r.n}</button>`).join('');
 const drawRole = () => { $('s-role').innerHTML = roleChips('role'); };
-function setRole(r) { S.role = r; if (!S.svcs.length && ROLES[r].svc) S.svcs = ROLES[r].svc.map(name => ({ name, pct: 0 })); }
+function setRole(r) { S.role = r; if (!S.svcs.length && ROLES[r].svc) S.svcs = ROLES[r].svc.map(name => ({ name, pct: 0, wd: 0 })); }
 function drawCur2() {
   seg('s-cur2', [['', tr('Нет')], ...CURS.filter(c => c !== S.cur).map(c => [c, c])], S.cur2 ? S.cur2.c : '', 'cur2');
   $('s-r2box').hidden = !S.cur2 || S.cur2.c === S.cur; if (S.cur2) $('s-r2lab').textContent = T`Сколько ${S.cur} стоит 1 ${S.cur2.c}`;
 }
 $('s-r2').oninput = () => { const v = toNum($('s-r2').value || 0); if (S.cur2 && v >= 0 && v <= 1e6) { S.cur2.rate = v; save(); } };
 function openSvcs() {
-  $('v-rows').innerHTML = [0, 1, 2, 3, 4, 5].map(i => T`<div class="sv"><label>${i ? '' : tr('Сервис')}<input id="v-n${i}" maxlength="24" aria-label="Сервис ${i + 1}"></label><label>${i ? '' : tr('Комиссия, %')}<input id="v-p${i}" inputmode="decimal" maxlength="5" placeholder="0" aria-label="Комиссия ${i + 1}, процентов"></label></div>`).join('');
-  S.svcs.forEach((x, i) => { $('v-n' + i).value = x.name; $('v-p' + i).value = comma(x.pct); });
+  $('v-rows').innerHTML = [0, 1, 2, 3, 4, 5].map(i => T`<div class="sv"><label>${i ? '' : tr('Сервис')}<input id="v-n${i}" maxlength="24" aria-label="Сервис ${i + 1}"></label><label>${i ? '' : tr('Комиссия, %')}<input id="v-p${i}" inputmode="decimal" maxlength="5" placeholder="0" aria-label="Комиссия ${i + 1}, процентов"></label><label>${i ? '' : tr('Вывод, %')}<input id="v-w${i}" inputmode="decimal" maxlength="5" placeholder="0" aria-label="Комиссия за вывод ${i + 1}, процентов"></label></div>`).join('');
+  S.svcs.forEach((x, i) => { $('v-n' + i).value = x.name; $('v-p' + i).value = comma(x.pct); $('v-w' + i).value = comma(x.wd); });
   $('v-err').hidden = true; $('vd').showModal();
 }
 $('vf').onsubmit = ev => {
   ev.preventDefault(); const l = [];
   for (let i = 0; i < 6; i++) {
-    const name = $('v-n' + i).value.trim(), pct = toNum($('v-p' + i).value || 0); if (!name) continue;
-    if (!(pct >= 0 && pct <= 90)) return fail('v-err', T`${name}: комиссия от 0 до 90%.`);
+    const name = $('v-n' + i).value.trim(), pct = toNum($('v-p' + i).value || 0), wd = toNum($('v-w' + i).value || 0); if (!name) continue;
+    if (!(pct >= 0 && pct <= 90 && wd >= 0 && wd <= 90)) return fail('v-err', T`${name}: комиссия от 0 до 90%.`);
     if (l.some(x => x.name === name)) return fail('v-err', T`${name} записан дважды.`);
-    l.push({ name, pct });
+    l.push({ name, pct, wd });
   }
   S.svcs = l; $('vd').close(); save();
 };
@@ -1378,7 +1420,7 @@ const act = {
   help(b) { helpAt = b.dataset.v || ''; if ($('set').open) $('set').close(); if (tab === 'help') route(); else location.hash = 'help'; },
   goto(b) { if (b.dataset.v === 'set') act.settings(); else if (b.dataset.v === 'svcs') openSvcs(); else location.hash = b.dataset.v; },
   reintro() { S.guide.steps = false; S.guide.seen = []; save(); openIntro(0); },
-  topay() { location.hash = 'pay'; }, newbill() { openBill({}); }, newdebt() { openDebt({}); },
+  topay() { location.hash = 'pay'; }, totips() { location.hash = 'tips'; }, tipadd(b) { addTip(+b.dataset.v); }, tiphow(b) { tipCard = !!b.dataset.v; const v = $('t-sum').value; drawTips(); $('t-sum').value = v; }, newbill() { openBill({}); }, newdebt() { openDebt({}); },
   bill(b) { openBill(S.bills.find(x => x.id === b.dataset.id)); }, debt(b) { openDebt(S.debts.find(x => x.id === b.dataset.id)); },
   bper(b) { bd.per = b.dataset.v; drawBd(); }, bjar(b) { bd.jar = b.dataset.v; drawBd(); }, bvary(b) { bd.vary = !!b.dataset.v; drawBd(); }, bname(b) { $('b-name').value = b.dataset.v; if ([tr('Коммуналка'), tr('Свет'), tr('Газ'), tr('Вода')].includes(b.dataset.v)) bd.vary = true; drawBd(); },
   copyto() { copy($('e-to').textContent, tr('Скопировано')); },

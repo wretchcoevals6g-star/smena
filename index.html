@@ -113,7 +113,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .parts{margin:0;padding:0 0 8px;list-style:none}.parts li{padding:9px 0}.parts div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.parts span{white-space:nowrap}.parts u{display:block;height:8px;border-radius:4px;background:var(--red);margin-top:6px;min-width:3px}
 h3{font:800 28px/1.1 var(--big);margin:14px 0 4px}
 .day.rot{border-bottom:3px solid var(--link)}.goal.off,.jr.off{opacity:.55}
-.sv{display:grid;grid-template-columns:1fr 92px;gap:8px}
+.sv{display:grid;grid-template-columns:minmax(0,1fr) 102px 76px;gap:8px}.sv label{white-space:nowrap}.sv input{padding-inline:10px}
 /* garage */
 .two input,.sv input{color:var(--ink)}.two input::placeholder,.sv input::placeholder{color:var(--dim);opacity:.55}
 .veh{display:block;width:100%;text-align:left;background:var(--soft);border-radius:22px;padding:16px 18px;margin-top:12px}.veh b{display:block;font:800 30px/1.05 var(--big);overflow-wrap:anywhere}.veh span{display:block;color:var(--dim);margin-top:4px;line-height:1.4}.veh em{display:block;font-style:normal;font-weight:600;margin-top:8px;line-height:1.35}.veh em.hot2,.rem .hot2{color:var(--link)}
@@ -236,6 +236,7 @@ form .go,.in>.go{margin-top:20px}
       <div class="three"><button class="alt" data-a="add" data-t="in">+ Доход</button><button class="alt" data-a="add" data-t="out">− Расход</button><button class="alt" data-a="add" data-t="save">Отложить</button></div>
     </div>
     <div class="two" id="tools"><button class="alt" id="cashbtn" data-a="cash">Наличка</button><button class="alt" id="carbtn" data-a="tocar">Мой автопарк</button></div>
+    <button class="alt wide" id="tipsbtn" data-a="totips" hidden>Чаевые</button>
     <button class="alt wide" id="paybtn" data-a="topay"></button>
     <div id="cashbox" hidden></div>
     <button class="alt wide" id="tojars" data-a="tojars" hidden></button>
@@ -251,6 +252,7 @@ form .go,.in>.go{margin-top:20px}
 <section id="v-car" class="page w" hidden></section>
 <section id="v-help" class="page w" hidden></section>
 <section id="v-pay" class="page w" hidden></section>
+<section id="v-tips" class="page w" hidden></section>
 <section id="v-jars" class="page w" hidden>
   <div class="pagehead"><h1>Банки</h1></div>
   <div id="j-head"></div>
@@ -278,6 +280,7 @@ form .go,.in>.go{margin-top:20px}
   <div id="e-cashbox"><label for="e-cash" id="e-cashlab"></label><input id="e-cash" inputmode="decimal" placeholder="0" maxlength="12"><div class="chips" id="e-paid"></div></div>
   <div id="e-odobox"><label for="e-odo">Пробег сейчас, км</label><input id="e-odo" inputmode="numeric" maxlength="7"><p class="lab" id="e-odoinfo" style="margin-top:6px"></p></div>
   <div class="chips" id="e-svc"></div>
+  <p class="lab" id="e-fee" style="margin-top:8px" hidden></p>
   <div class="chips" id="e-cats"></div>
   <div id="e-frombox"><p class="lab">Из какой банки</p><div class="chips" id="e-from"></div></div>
   <label for="e-note">Заметка, если нужна</label><input id="e-note" maxlength="80">
@@ -332,7 +335,7 @@ form .go,.in>.go{margin-top:20px}
 </form></dialog>
 <dialog id="vd" aria-labelledby="vt"><form id="vf" novalidate autocomplete="off">
   <div class="head"><h2 id="vt">Сервисы и комиссия</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="lab" style="margin-top:0">Комиссия вычитается из дохода до раскладки по банкам. Если её нет, оставь пусто.</p>
+  <p class="lab" style="margin-top:0">Комиссия вычитается из дохода до раскладки по банкам. «Вывод» – процент за перевод денег на карту, он берётся только с безнала. Чего нет, оставь пусто.</p>
   <div id="v-rows"></div>
   <p class="err" id="v-err" role="alert" hidden></p>
   <button class="go">Сохранить</button>

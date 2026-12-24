@@ -1,5 +1,5 @@
 // Офлайн: сначала сеть (чтобы приходили обновления), без сети берём из кэша
-const C = 'smena-17';
+const C = 'smena-18';
 const FILES = ['./', 'index.html', 'app.js', 'uk.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/cyrillic-ext.woff2', 'fonts/cyrillic.woff2', 'fonts/latin-ext.woff2', 'fonts/latin.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('smena-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
