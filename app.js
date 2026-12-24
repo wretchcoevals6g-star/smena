@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'smena.v1';
 // Ссылка для благодарности автору (банка monobank). Если пусто, блок не показывается
 const THANKS = 'https://send.monobank.ua/jar/2cJ1A7xxc2';
-const VER = 23; // то же число, что в sw.js
+const VER = 24; // то же число, что в sw.js
 const CURS = ['₴', '$', '€', 'zł', '£', '₸', '₽'];
 /* ---------- язык ---------- */
 // Переводим только тексты приложения. Записи человека не трогаем: tr и T видят лишь то, что написано в этом файле
@@ -460,7 +460,7 @@ const STEP = v => v >= 500 ? 10 : 1; // суммы ровные, чтобы уд
 function typical(date, net) {
   const map = byDay(), a = iso(plus(parse(date), -28)); let sum = 0, n = 0, first = date;
   for (const k in map) if (k >= a && k < date && map[k].inc) { sum += Math.max(0, map[k].inc - map[k].fee - map[k].use - (S.fuel && S.km[k] ? S.km[k].cost : 0)); n++; if (k < first) first = k; }
-  return n < 3 ? { day: net, freq: 5 / 7 } : { day: sum / n, freq: Math.min(1, Math.max(.3, n / gap(first, date))) };
+  return n < 3 ? { day: net, freq: 5 / 7, few: true } : { day: sum / n, freq: Math.min(1, Math.max(.3, n / gap(first, date))) };
 }
 // По долям. Полная банка отдаёт свою часть другим
 function byShare(act, left) {
@@ -478,14 +478,14 @@ function byShare(act, left) {
    Тогда она первой берёт минимум, чтобы успеть; из остатка живут только банки «не останавливать»; всё прочее идёт в неё же. */
 function share(rows, base, left, date, net) {
   const typ = typical(date, net), pctSum = rows.reduce((a, r) => a + (r.j.mode === 'pct' ? r.j.v : 0), 0);
-  const day = typ.day * Math.max(0, 1 - pctSum / 100), info = { hot: [], short: 0, need: 0 };
+  const day = typ.day * Math.max(0, 1 - pctSum / 100), info = { hot: [], short: 0, need: 0, few: !!typ.few, sum: 0, by: '', to: '' };
   const dl = rows.filter(r => r.dl && r.room > 0).sort((a, b) => a.to < b.to ? -1 : a.to > b.to ? 1 : 0);
   let cum = 0, last = -1;
   dl.forEach((r, i) => {
     r.left = Math.max(1, gap(date, r.to)); r.work = S.rot ? Math.max(1, workDays(date, iso(plus(parse(r.to), -1)))) : 1 + (r.left - 1) * typ.freq; cum += r.room;
     if (r.left <= 2 || (day && cum / r.work > day / 2)) last = i;
-    if (day && cum - day * r.work > info.short) info.short = cum - day * r.work;
-    info.need = Math.max(info.need, cum / r.work);
+    if (day && cum - day * r.work > info.short) { info.short = cum - day * r.work; info.to = r.to; }
+    const n = cum / r.work; if (n > info.need) { info.need = n; info.sum = cum; info.by = r.to; }
   });
   info.hot = dl.slice(0, last + 1);
   const give = (r, x) => { x = Math.max(0, Math.min(x, left, r.room - r.add)); r.add += x; left -= x; };
@@ -567,7 +567,12 @@ function hotNote(a) {
   const r = h[0], miss = Math.max(0, r.room - r.add), nm = esc(r.j.name);
   let t = `<b>${miss ? T`${nm}: ${r.add ? tr('после этого останется собрать') : tr('не хватает')} ${whole(miss)} до ${short3(r.to)}` : T`${nm}: сегодня закроешь полностью`}</b>`;
   if (a.rows.some(x => x.paused)) t += tr('<p>Накопления и остальное на паузе, деньги идут сюда.</p>');
-  if (a.info.short >= 1) t += T`<p>В твоём темпе не хватит примерно ${whole(a.info.short)}. Чтобы успеть, нужно ${whole(Math.ceil(a.info.need))} за рабочий день после топлива.</p>`;
+  // Пока дней мало, темпа ещё нет: то, что останется после сегодня, делим поровну на дни до срока
+  if (a.info.few && !S.rot) {
+    let cum = 0; a.info.need = 0;
+    for (const x of a.rows.filter(y => y.dl && y.room > 0).sort((y, z) => y.to < z.to ? -1 : y.to > z.to ? 1 : 0)) { cum += x.room - x.add; const n = cum / x.left; if (n > a.info.need) { a.info.need = n; a.info.sum = cum; a.info.by = x.to; } }
+  }
+  if (a.info.short >= 1 && a.info.need) t += (a.info.few ? '' : T`<p>На все платежи до ${short3(a.info.to)} в твоём темпе не хватит примерно ${whole(a.info.short)}.</p>`) + T`<p>До ${short3(a.info.by)} нужно собрать ${whole(a.info.sum)}: откладывай по ${whole(Math.ceil(a.info.need))} ${a.info.few && !S.rot ? tr('в день, без выходных') : tr('за рабочий день')}.</p>`;
   return `<div class="hot">${t}</div>`;
 }
 function drawJars() {
