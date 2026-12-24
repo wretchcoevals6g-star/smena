@@ -44,15 +44,15 @@ words();
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 /* ---------- данные ---------- */
-// Курс Нацбанка и средние цены топлива: их раз в день кладёт рядом с приложением GitHub
+// Курс берём прямо у Нацбанка, средние цены топлива раз в день собирает GitHub с minfin.com.ua
 const FUELS = { a95: 1, a95p: 1, a92: 1, dt: 1, gas: 1 };
 const fuelName = k => ({ a95: tr('А-95'), a95p: tr('А-95+'), a92: tr('А-92'), dt: tr('ДТ'), gas: tr('Газ') })[k];
 function goodRates(d) {
-  if (!d || typeof d !== 'object' || !isDate(d.date)) return null;
+  if (!d || typeof d !== 'object') return null;
   const pick = (o, ok, max) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => ok(k) && v > 0 && v <= max).map(([k, v]) => [k, +v]));
-  return { date: d.date, cur: pick(d.cur, k => CURS.includes(k), 1e6), fuelDate: isDate(d.fuelDate) ? d.fuelDate : '', fuel: pick(d.fuel, k => Object.hasOwn(FUELS, k), 1e4), got: pos(d.got, 1e15) };
+  return { date: isDate(d.date) ? d.date : '', cur: pick(d.cur, k => CURS.includes(k), 1e6), fuelDate: isDate(d.fuelDate) ? d.fuelDate : '', fuel: pick(d.fuel, k => Object.hasOwn(FUELS, k), 1e4), got: pos(d.got, 1e15) };
 }
-const autoRate = c => { const m = S.rates ? { ...S.rates.cur, '₴': 1 } : {}; return m[c] && m[S.cur] ? Math.round(m[c] / m[S.cur] * 1e4) / 1e4 : 0; };
+const autoRate = c => { const m = S.rates ? { ...S.rates.cur, '₴': 1 } : {}; return S.rates && S.rates.date && m[c] && m[S.cur] ? Math.round(m[c] / m[S.cur] * 1e4) / 1e4 : 0; };
 const autoFuel = k => S.cur === '₴' && S.rates && S.rates.fuel[k] || 0;
 function applyRates() {
   if (S.cur2 && !S.cur2.own) S.cur2.rate = autoRate(S.cur2.c) || S.cur2.rate;
@@ -61,16 +61,19 @@ function applyRates() {
   if (p && p !== S.fuel.p) { S.fuel.p = p; const k = S.km[today()]; if (k) k.cost = kmCost(k.km); }
 }
 const rateText = (c, r) => T`1 ${c} = ${num(Math.round(r * 100) / 100)} ${S.cur}, Нацбанк, ${short3(S.rates.date)}`;
+const NBU = { USD: '$', EUR: '€', PLN: 'zł', GBP: '£', KZT: '₸', RUB: '₽' };
+const getJson = async u => { const a = await fetch(u, { cache: 'no-store' }); if (!a.ok) throw 0; return a.json(); };
 async function loadRates() {
-  if (!site || S.rates && Date.now() - S.rates.got < 3 * 36e5 && S.rates.got <= Date.now()) return;
-  for (const u of ['https://raw.githubusercontent.com/wretchcoevals6g-star/smena/main/rates.json', 'rates.json']) {
-    try {
-      const a = await fetch(u, { cache: 'no-store' }); if (!a.ok) continue;
-      const d = goodRates({ ...await a.json(), got: Date.now() }); if (!d) continue;
-      if (!S.rates || d.date >= S.rates.date) { S.rates = d; save(); }
-      return;
-    } catch (e) { /* нет сети, остаётся прошлый курс */ }
-  }
+  if (!site || S.rates && S.rates.date === today() && Date.now() - S.rates.got < 3 * 36e5 && S.rates.got <= Date.now()) return;
+  const day = today(), [c, f] = await Promise.allSettled([getJson('https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json&date=' + day.replace(/-/g, '')),
+    getJson('https://raw.githubusercontent.com/wretchcoevals6g-star/smena/main/fuel.json').catch(() => getJson('fuel.json'))]);
+  const d = { ...(S.rates || { date: '', cur: {}, fuelDate: '', fuel: {}, got: 0 }) };
+  if (Array.isArray(c.value)) { const cur = goodRates({ cur: Object.fromEntries(c.value.filter(x => x && NBU[x.cc]).map(x => [NBU[x.cc], x.rate])) }).cur; if (cur.$) { d.cur = cur; d.date = day; } }
+  const p = f.value && goodRates({ fuelDate: f.value.date, fuel: f.value.fuel });
+  if (p && p.fuelDate && Object.keys(p.fuel).length) { d.fuel = p.fuel; d.fuelDate = p.fuelDate; }
+  if (d.date !== day && !p) return; // нет сети, остаются прошлые цены
+  if (d.date === day && p) d.got = Date.now();
+  S.rates = d; save();
 }
 const blank = () => ({ items: [], cur: '₴', goals: [], jars: [], fuel: null, km: {}, split: {}, full: {}, pay: null, car: null, odo: 0, cash: {}, saved: 0, role: '', svcs: [], rot: null, cars: [], carId: '', cur2: null, bills: [], debts: [], guide: { intro: false, steps: false, seen: [] }, timer: null, tip: true, rates: null, fauto: '' });
 const VTYPE = ['car', 'moto', 'other'];
@@ -1378,7 +1381,7 @@ function drawFa() {
   const l = Object.keys(FUELS).filter(k => autoFuel(k)), p = autoFuel(fa); if (!p) fa = '';
   $('f-autobox').hidden = !l.length; seg('f-auto', [['', tr('Своя цена')], ...l.map(k => [k, fuelName(k)])], fa, 'fauto');
   $('f-pbox').hidden = !!p; if (p) $('f-p').value = comma(p);
-  $('f-info').hidden = !p; $('f-info').textContent = p ? T`${num(p)} ₴ за литр, средняя по Украине, ${short3(S.rates.fuelDate || S.rates.date)}. На твоей заправке может отличаться.` : '';
+  $('f-info').hidden = !p; $('f-info').innerHTML = p ? T`${num(p)} ₴ за литр, средняя по Украине${S.rates.fuelDate ? ', ' + short3(S.rates.fuelDate) : ''}. На твоей заправке может отличаться. Источник: <a href="https://www.minfin.com.ua" target="_blank" rel="noopener noreferrer" style="color:var(--link)">minfin.com.ua</a>` : '';
 }
 $('ff').addEventListener('input', () => { $('f-err').hidden = true; });
 $('ff').onsubmit = ev => {

@@ -1,0 +1,26 @@
+name: Цены топлива
+on:
+  schedule:
+    - cron: '23 5,12 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/fuel.py', '.github/workflows/fuel.yml']
+permissions:
+  contents: write
+concurrency: fuel
+jobs:
+  fuel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/fuel.py
+      - run: |
+          git add fuel.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Цены топлива'
+          git pull --rebase origin main
+          git push
