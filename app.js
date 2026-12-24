@@ -1494,22 +1494,24 @@ function setLang(l) {
 function pickLang(l) { try { localStorage.setItem(KEY + '.lang', l); } catch (e) { /* только до закрытия */ } setLang(l); save(); }
 function dump() { const { timer, tip, saved, ...d } = S; return JSON.stringify({ smena: 1, ...d }); }
 $('s-file').onchange = async () => { const f = $('s-file').files[0]; if (f && !restore(await f.text())) toast(tr('Это не файл копии «Смены»')); };
-// Готовый план добавляется к записям, ничего не заменяя. Банка с тем же названием остаётся твоей
-function addPlan(p) {
+// Готовый план добавляется к записям, ничего не заменяя. Банка с тем же названием остаётся твоей,
+// а банки из прежнего плана, перечисленные в upd, обновляются
+function addPlan(p, upd) {
   const old = JSON.stringify(S), same = {}, name = x => x.trim().toLowerCase(); let n = 0;
   for (const j of p.jars) {
     const mine = S.jars.find(x => x.id === j.id || name(x.name) === name(j.name));
-    if (mine) same[j.id] = mine.id; else { S.jars.push(j); n++; }
+    if (mine && mine.id === j.id && upd.includes(j.id)) { Object.assign(mine, j, { have: mine.have, haveAt: mine.haveAt }); n++; }
+    else if (mine) same[j.id] = mine.id; else { S.jars.push(j); n++; }
   }
   for (const b of p.bills) if (!S.bills.some(x => x.id === b.id || name(x.name) === name(b.name))) { S.bills.push({ ...b, jar: same[b.jar] || b.jar }); n++; }
   for (const d of p.debts) if (!S.debts.some(x => x.id === d.id || x.dir === d.dir && name(x.who) === name(d.who))) { S.debts.push(d); n++; }
-  $('set').close(); save(); toast(n ? tr('Добавлено из плана: ') + n : tr('Всё из плана уже есть'), n ? () => { S = clean(JSON.parse(old)); } : null);
+  $('set').close(); save(); toast(n ? tr('Добавлено и обновлено: ') + n : tr('Всё из плана уже есть'), n ? () => { S = clean(JSON.parse(old)); } : null);
   return true;
 }
 function restore(text) {
   let d; try { d = JSON.parse(text); } catch (e) { return false; }
   if (!d || d.smena !== 1 || !Array.isArray(d.items)) return false;
-  if (d.plan === true) return addPlan(clean(d));
+  if (d.plan === true) return addPlan(clean(d), Array.isArray(d.upd) ? d.upd : []);
   const old = S, timer = S.timer; S = clean(d); S.timer = timer; S.tip = old.tip; S.saved = Date.now();
     $('set').close(); save(); toast(tr('Восстановлено записей: ') + S.items.length, () => { S = old; });
   return true;
