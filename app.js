@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'smena.v1';
 // Ссылка для благодарности автору (банка monobank). Если пусто, блок не показывается
 const THANKS = 'https://send.monobank.ua/jar/2cJ1A7xxc2';
-const VER = 22; // то же число, что в sw.js
+const VER = 23; // то же число, что в sw.js
 const CURS = ['₴', '$', '€', 'zł', '£', '₸', '₽'];
 /* ---------- язык ---------- */
 // Переводим только тексты приложения. Записи человека не трогаем: tr и T видят лишь то, что написано в этом файле
@@ -116,7 +116,7 @@ function clean(d) {
     id: newId(), date: e.date, type: ['out', 'save'].includes(e.type) ? e.type : 'in', goal: okId(e.goal) ? e.goal : '', jar: okId(e.jar) ? e.jar : '',
     sum: pos(e.sum, 1e9), min: Math.round(pos(e.min, 6000)),
     note: String(e.note || '').slice(0, 80), at: pos(e.at, 1e14),
-    ...(e.km > 0 ? { km: pos(e.km, 5000) } : {}), ...(e.svc ? { svc: String(e.svc).slice(0, 24), fee: pos(e.fee, 1e9) } : {}), ...(okId(e.from) ? { from: e.from } : {}), ...(e.cash > 0 && e.type !== 'save' ? { cash: e.type === 'in' ? pos(e.cash, 1e9) : Math.min(pos(e.cash, 1e9), pos(e.sum, 1e9)) } : {}), ...(Number.isInteger(e.st) && e.st >= 0 && e.st < 1440 ? { st: e.st, span: Math.round(pos(e.span, 6000)) } : {}),
+    ...(e.km > 0 ? { km: pos(e.km, 5000) } : {}), ...(e.svc ? { svc: String(e.svc).slice(0, 24), fee: pos(e.fee, 1e9) } : {}), ...(okId(e.from) ? { from: e.from } : {}), ...(e.type === 'out' && e.short >= 0 ? { short: pos(e.short, pos(e.sum, 1e9)) } : {}), ...(e.cash > 0 && e.type !== 'save' ? { cash: e.type === 'in' ? pos(e.cash, 1e9) : Math.min(pos(e.cash, 1e9), pos(e.sum, 1e9)) } : {}), ...(Number.isInteger(e.st) && e.st >= 0 && e.st < 1440 ? { st: e.st, span: Math.round(pos(e.span, 6000)) } : {}),
     ...(okId(e.debt) ? { debt: e.debt } : {}), ...(okId(e.bill) && isDate(e.was) ? { bill: e.bill, was: e.was, cut: pos(e.cut, 1e9), wsum: pos(e.wsum, 1e9), fill: pos(e.fill, 1e9) } : {}), ...(e.next > 0 ? { next: Math.round(pos(e.next, 999999)) } : {}),
     ...(e.type === 'out' && e.wd > 0 ? { wd: pos(e.wd, 1e9) } : {}),
     ...(e.type === 'out' && ['fuel', 'fix'].includes(e.kind) ? { kind: e.kind, l: pos(e.l, 1000), full: e.full === true, car: okId(e.car) ? e.car : 'car1', nextM: Math.round(pos(e.nextM, 240)), odo: Math.round(pos(e.odo, 9999999)), cat: FIX.includes(e.cat) ? e.cat : 'Другое', place: String(e.place || '').slice(0, 80) } : {})
@@ -154,7 +154,10 @@ function clean(d) {
 let seq = 0;
 function newId() { return 'e' + Date.now().toString(36) + (seq++); }
 let S, canSave = true;
-function load() { try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { S = blank(); } }
+function load() {
+  try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { S = blank(); }
+  for (const e of S.items) if (e.type === 'out' && e.from && e.date === today() && e.short === undefined) e.short = shortOf(e, e);
+}
 function save() {
   applyRates();
   try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; }
@@ -177,15 +180,24 @@ const toNum = s => Number(String(s).replace(/[\s\u00a0\u202f]/g, '').replace(','
 const nice = s => { const d = parse(s); return d.getDate() + ' ' + MONG[d.getMonth()] + ', ' + WDL[dow(d)]; };
 
 /* ---------- подсчёт ---------- */
+// Сколько из траты забрано у заработка за день. Из банки – только то, чего в ней не хватило.
+// Заправку не вычитаем, если топливо уже откладывается по километрам
+const useOf = e => e.from === 'other' || e.kind === 'fuel' && S.fuel ? 0 : e.from ? e.short || 0 : e.sum;
+function shortOf(e, old) {
+  const j = e.from && S.jars.find(x => x.id === e.from); if (!j) return 0;
+  const all = S.items; S.items = all.filter(x => x !== old);
+  const has = Math.max(0, inJar(j, e.date) - spent(j, e.date) - (old && old.from === j.id && old.fill || 0)); S.items = all;
+  return Math.round(Math.max(0, e.sum - has) * 100) / 100;
+}
 function byDay() {
   const m = {};
   for (const e of S.items) {
-    const d = m[e.date] || (m[e.date] = { inc: 0, out: 0, save: 0, fee: 0, min: 0, n: 0 });
-    if (e.wd) d.fee += e.sum; else if (e.type === 'out') d.out += e.sum; else if (e.type === 'save') d.save += e.sum; else { d.inc += e.sum; d.fee += e.fee || 0; d.min += e.min; d.n++; }
+    const d = m[e.date] || (m[e.date] = { inc: 0, out: 0, use: 0, save: 0, fee: 0, min: 0, n: 0 });
+    if (e.wd) d.fee += e.sum; else if (e.type === 'out') { d.out += e.sum; d.use += useOf(e); } else if (e.type === 'save') d.save += e.sum; else { d.inc += e.sum; d.fee += e.fee || 0; d.min += e.min; d.n++; }
   }
   return m;
 }
-const none = { inc: 0, out: 0, save: 0, fee: 0, min: 0, n: 0 };
+const none = { inc: 0, out: 0, use: 0, save: 0, fee: 0, min: 0, n: 0 };
 // Доход в час считаем только по дням, где записано время
 function sumUp(days, map) {
   const r = { inc: 0, out: 0, save: 0, fee: 0, min: 0, work: 0, timed: 0, best: null };
@@ -447,7 +459,7 @@ const STEP = v => v >= 500 ? 10 : 1; // суммы ровные, чтобы уд
 // Обычный рабочий день за последние 4 недели: сколько остаётся после топлива и как часто человек работает
 function typical(date, net) {
   const map = byDay(), a = iso(plus(parse(date), -28)); let sum = 0, n = 0, first = date;
-  for (const k in map) if (k >= a && k < date && map[k].inc) { sum += Math.max(0, map[k].inc - map[k].fee - (S.fuel && S.km[k] ? S.km[k].cost : 0)); n++; if (k < first) first = k; }
+  for (const k in map) if (k >= a && k < date && map[k].inc) { sum += Math.max(0, map[k].inc - map[k].fee - map[k].use - (S.fuel && S.km[k] ? S.km[k].cost : 0)); n++; if (k < first) first = k; }
   return n < 3 ? { day: net, freq: 5 / 7 } : { day: sum / n, freq: Math.min(1, Math.max(.3, n / gap(first, date))) };
 }
 // По долям. Полная банка отдаёт свою часть другим
@@ -495,10 +507,12 @@ function share(rows, base, left, date, net) {
 }
 // Разложенный день запоминаем: новые правила его не меняют, а доработка делится отдельно
 function alloc(date) {
-  const dd = byDay()[date] || none, inc = Math.max(0, Math.floor(dd.inc - dd.fee)), done = S.split[date] || {}, cost = S.fuel ? Math.ceil((S.km[date] || { cost: 0 }).cost) : 0;
-  let f = S.full[date];
+  const dd = byDay()[date] || none, net0 = Math.max(0, Math.floor(dd.inc - dd.fee)), done = S.split[date] || {}, cost = S.fuel ? Math.ceil((S.km[date] || { cost: 0 }).cost) : 0;
+  let f = S.full[date], inc = Math.max(0, Math.floor(dd.inc - dd.fee - dd.use));
+  // Всё уже разложено: новая трата не отменяет переводы, только уменьшает то, что придёт потом
+  if (f && inc < f.inc && net0 >= f.inc) inc = f.inc;
   if (f && (inc < f.inc || cost - (f.parts.fuel || 0) > inc - f.inc)) f = null;
-  const was = f ? f.parts : {}, base = f ? inc - f.inc : inc;
+  const was = f ? f.parts : {}, base = f ? inc - f.inc : net0;
   let left = f ? inc - Object.values(was).reduce((a, v) => a + v, 0) : inc;
   if (!f) for (const id in done) if (id === 'fuel' ? !S.fuel : !S.jars.some(j => j.id === id)) left -= done[id];
   left = Math.max(0, left);
@@ -510,7 +524,13 @@ function alloc(date) {
   const jr = S.jars.filter(j => !j.off || was[j.id] || done[j.id]).map(j => ({ id: j.id, j, add: 0, want: 0, was: was[j.id] || 0, done: done[j.id] || 0, dl: !!(j.per && j.cap && !j.soft), to: j.per ? period(j, date).to : '', room: j.off ? Math.max(0, (done[j.id] || 0) - (was[j.id] || 0)) : j.cap ? Math.max(0, Math.ceil(j.cap - inJar(j, date, date) - (was[j.id] || 0))) : Infinity }));
   const net = Math.max(0, inc - cost), res = share(jr, base, left, date, net); left = res.left;
   for (const r of jr) { r.got = r.was + r.add; r.want = Math.max(r.got, r.was + r.want); }
-  return { inc, rows: rows.concat(jr), left, fee: dd.fee, gross: Math.floor(dd.inc), info: res.info };
+  // Часть уже переведена, а потом были траты: переведённое не трогаем, меньше достаётся остальным
+  if (!f && dd.use) {
+    let over = 0; for (const r of [...rows, ...jr]) if (r.done > r.got) { over += r.done - r.got; r.got = r.done; }
+    const cut = Math.min(over, left); left -= cut; over -= cut;
+    for (const r of [...jr].reverse()) { const x = Math.min(over, Math.max(0, r.got - r.done)); r.got -= x; over -= x; }
+  }
+  return { inc, rows: rows.concat(jr), left, use: Math.min(dd.use, net0), fee: dd.fee, gross: Math.floor(dd.inc), info: res.info };
 }
 function settle(date) {
   const a = alloc(date);
@@ -555,7 +575,7 @@ function drawJars() {
   const a = alloc(jDate), t = today(), todo = a.rows.reduce((s, r) => s + Math.max(0, r.got - r.done), 0), put = a.rows.reduce((s, r) => s + Math.min(r.got, r.done), 0);
   const any = S.jars.length || S.fuel;
   $('j-head').innerHTML = !any ? '' : T`<div class="nav">${arrow('jprev', 0, tr('Предыдущий день'))}<b>${jDate === t ? tr('Сегодня') : nice(jDate)}</b>${arrow('jnext', jDate >= t, tr('Следующий день'))}</div>
-  <div class="jh"><span>${todo ? tr('Осталось разложить') : a.inc && put ? tr('Всё разложено') : tr('Разложить')}</span><strong>${money(todo || put)}</strong><span>Заработано за день ${money(a.gross)}${a.fee ? T`, комиссия ${whole(a.fee)}` : ''}</span><div class="meter"><u style="width:${todo + put ? put / (todo + put) * 100 : 0}%"></u></div></div>${hotNote(a)}`;
+  <div class="jh"><span>${todo ? tr('Осталось разложить') : a.inc && put ? tr('Всё разложено') : tr('Разложить')}</span><strong>${money(todo || put)}</strong><span>Заработано за день ${money(a.gross)}${a.fee ? T`, комиссия ${whole(a.fee)}` : ''}${a.use ? T`, потрачено ${whole(a.use)}` : ''}</span><div class="meter"><u style="width:${todo + put ? put / (todo + put) * 100 : 0}%"></u></div></div>${hotNote(a)}`;
   $('j-fuel').hidden = !S.fuel;
   if (S.fuel) {
     const k = S.km[jDate];
@@ -642,6 +662,7 @@ const HELP = () => [
   ['income', tr('Доход, расход и таймер'), T`<ul><li><b>+ Доход</b>: впиши весь заработок за день, наличные и карту вместе.</li><li><b>− Расход</b>: еда, топливо, покупки.</li><li><b>Начать работу</b>: таймер считает время. В конце нажми «Закончить» и впиши сумму.</li><li>Есть ошибка? Нажми на запись, чтобы исправить или удалить.</li></ul>`],
   ['tips', tr('Чаевые'), T`<ol><li>В начале смены впиши, сколько налички с собой.</li><li>В конце впиши, сколько наличными по приложению и сколько налички на руках.</li><li>Лишнее запишется в чаевые само. Расходы наличными за смену учитываются.</li></ol><p>Чаевые на карту добавь вручную: «Сегодня», кнопка «Чаевые».</p>`, 'tips'],
   ['jars', tr('Банки: как делятся деньги'), T`<p>Банка в приложении – это подсказка, сколько отложить. Сами деньги лежат в твоём банке, приложение их не переводит.</p><ol><li>Добавь доход за день.</li><li>Открой «Банки» и посмотри суммы.</li><li>Переведи их в своём банке.</li><li>Отметь банки галочкой или нажми «Всё переведено».</li></ol><p>«Больше», «Обычно» и «Меньше» решают, какую часть получит банка.</p>`, 'jars'],
+  ['spend', tr('Расходы и банки'), T`<ul><li><b>Из заработка</b>: сумма сразу вычитается из того, что можно разложить сегодня.</li><li><b>Из банки</b>: сначала берутся деньги банки. Если их не хватает, остаток вычитается из заработка.</li><li><b>Другие деньги</b>: то, что было у тебя раньше. Раскладку это не меняет.</li></ul>`, 'jars'],
   ['dates', tr('Банка со сроком'), T`<ul><li><b>Обязательно к дате</b>: аренда или кредит. Берёт деньги первой. Если времени мало, остальные банки ждут.</li><li><b>Хочу к дате</b>: отпуск или машина. Копит понемногу и показывает, успеваешь ли ты.</li><li><b>Каждый месяц</b> или <b>каждую неделю</b>: после срока банка начинает с нуля.</li></ul><p>Если банка «на паузе», значит, сейчас важнее обязательный платёж. Потом она продолжит сама.</p>`, 'jars'],
   ['pay', tr('Платежи и долги'), T`<ul><li>Добавь платёж, сумму и дату. Приложение покажет его на главном экране за три дня до срока.</li><li>Выбери «Копить в новую банку», чтобы собрать деньги заранее.</li><li>Когда заплатишь, нажми «Оплатить», и срок перейдёт на следующий раз.</li><li>В долгах видно, сколько осталось вернуть тебе и сколько вернуть должны тебе.</li></ul>`, 'pay'],
   ['goals', tr('Цели'), T`<ul><li><b>Заработать</b>: сколько хочешь получить за день, неделю, месяц или год.</li><li><b>Отложить</b>: сколько хочешь накопить. «На мечту» – для одной большой покупки.</li></ul><p>Приложение покажет, сколько осталось и сколько это в день.</p>`, 'goals'],
@@ -719,7 +740,7 @@ function wdFee() { const v = toNum($('w-sum').value || 0), p = toNum($('w-pct').
 function wdInfo() { const f = wdFee(); $('w-err').hidden = true; $('w-info').textContent = Number.isNaN(f) ? '' : T`Комиссия ${money(f)}, на карту придёт ${money(toNum($('w-sum').value) - f)}`; }
 function openWd(e) {
   wdId = e ? e.id : ''; $('w-sum').value = e ? comma(e.wd) : ''; $('w-pct').value = e ? comma(Math.round(e.sum / e.wd * 1e4) / 100) : comma(S.wpct) || '0';
-  $('w-date').value = e ? e.date : today(); $('w-date').max = today(); $('w-lab').textContent = tr('Сколько выводишь, ') + S.cur; $('w-del').hidden = !e; wdInfo(); $('wd').showModal(); if (!e) $('w-sum').focus();
+  $('w-date').value = e ? e.date : today(); $('w-date').max = today(); $('w-lab').textContent = tr('Сколько списывается с баланса, ') + S.cur; $('w-del').hidden = !e; wdInfo(); $('wd').showModal(); if (!e) $('w-sum').focus();
 }
 $('wf').addEventListener('input', wdInfo);
 $('wf').onsubmit = ev => {
@@ -1045,7 +1066,7 @@ function openEntry(o) {
   if (!$('entry').open) $('entry').showModal();
   if (!o.id) $('e-sum').focus();
 }
-const jarChips = (id, v, a) => seg(id, [['', tr('Не из банки')], ...S.jars.map(j => [j.id, esc(j.name)])], v || '', a);
+const jarChips = (id, v, a) => seg(id, [['', tr('Из заработка')], ['other', tr('Другие деньги')], ...S.jars.map(j => [j.id, esc(j.name)])], v || '', a);
 const isTip = e => e.type === 'in' && ['Чаевые', UK['Чаевые']].includes(e.note);
 const tipsOf = f => S.items.reduce((a, e) => a + (isTip(e) && f(e.date) ? e.sum : 0), 0);
 // Сколько наличных чаевых: было + получено по приложению + другие приходы − траты, остальное лишнее
@@ -1121,6 +1142,7 @@ $('ef').onsubmit = ev => {
   if (!old && ed.debt) e.debt = ed.debt;
   if (!old && ed.bill) { e.bill = ed.bill; e.was = S.bills.find(x => x.id === ed.bill).due; }
   if (ed.type === 'in') { e.svc = ed.svc || ''; e.fee = old && !ed.nofee && ed.svc && old.fee && old.sum ? Math.round(old.fee / old.sum * e.sum * 100) / 100 : 0; }
+  if (ed.type === 'out') e.short = shortOf(e, old);
   if (old) Object.assign(old, e); else S.items.push({ id: newId(), type: ed.type, at: Date.now(), ...e, ...(km ? { km } : {}) });
   if (pr && pr.tips > 0) S.items.push({ id: newId(), type: 'in', sum: pr.tips, min: 0, date, note: tr('Чаевые'), goal: '', cash: pr.tips, at: Date.now() + 1 });
   if (!old && e.bill) payBill(S.items[S.items.length - 1]);
@@ -1244,6 +1266,7 @@ $('cf').onsubmit = ev => {
   if (!(odo >= 0)) return fail('c-err', tr('Пробег должен быть числом.'));
   if (!isDate(date) || date > today()) return fail('c-err', tr('Выбери дату не позже сегодняшней.'));
   const old = S.items.find(e => e.id === cr.id), oldCar = old && old.car, veh = carOf(cr.car), e = { type: 'out', kind: cr.kind, sum: Math.round(sum * 100) / 100, min: 0, date, l, full: f && !!cr.full, odo, cat: cr.cat || 'Другое', note: f ? tr('Топливо') : $('c-part').value.trim(), place: f ? '' : $('c-place').value.trim(), next, nextM, car: cr.car || '', from: cr.from || '', cash: cr.paid ? Math.round(sum * 100) / 100 : 0 };
+  e.short = shortOf(e, old);
   if (old) Object.assign(old, e); else S.items.push({ id: newId(), at: Date.now(), ...e });
   if (veh && odo > odoOf(veh)) setOdo(veh, odo);
   if (f) { learnFuel(cr.car); if (oldCar && oldCar !== cr.car) learnFuel(oldCar); }
