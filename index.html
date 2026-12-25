@@ -237,6 +237,7 @@ form .go,.in>.go{margin-top:20px}
     </div>
     <div class="two" id="tools"><button class="alt" id="cashbtn" data-a="cash">Наличка</button><button class="alt" id="carbtn" data-a="tocar">Мой автопарк</button></div>
     <div class="two" id="tw" hidden><button class="alt" id="tipsbtn" data-a="totips" hidden>Чаевые</button><button class="alt" id="wdbtn" data-a="wd" hidden>Вывод на карту</button></div>
+    <button class="alt wide" id="swbtn" data-a="swap" hidden></button>
     <button class="alt wide" id="paybtn" data-a="topay"></button>
     <div id="cashbox" hidden></div>
     <button class="alt wide" id="tojars" data-a="tojars" hidden></button>
@@ -278,6 +279,7 @@ form .go,.in>.go{margin-top:20px}
   <label for="e-st">Начало работы</label><input id="e-st" type="time"></div>
   <div id="e-tobox" class="pr"><span style="flex:1;overflow-wrap:anywhere" id="e-to"></span><a class="ok" id="e-tolink" target="_blank" rel="noopener noreferrer" style="display:grid;place-items:center;text-decoration:none;color:inherit">Открыть</a><button type="button" class="ok" data-a="copyto">Скопировать</button></div>
   <div id="e-cashbox"><label for="e-cash" id="e-cashlab"></label><input id="e-cash" inputmode="decimal" placeholder="0" maxlength="12"><div class="chips" id="e-paid"></div></div>
+  <div id="e-tcbox"><label for="e-tc" id="e-tclab"></label><input id="e-tc" inputmode="decimal" placeholder="0" maxlength="12"></div>
   <div id="e-purse"><p class="lab">Вся наличка на руках, чтобы посчитать чаевые</p><div class="two" style="margin-top:0"><label>Была в начале<input id="e-p0" inputmode="decimal" placeholder="0" maxlength="9"></label><label>Есть сейчас<input id="e-p1" inputmode="decimal" placeholder="0" maxlength="9"></label></div></div>
   <div id="e-odobox"><label for="e-odo">Пробег сейчас, км</label><input id="e-odo" inputmode="numeric" maxlength="7"><p class="lab" id="e-odoinfo" style="margin-top:6px"></p></div>
   <div class="chips" id="e-svc"></div>
@@ -345,6 +347,16 @@ form .go,.in>.go{margin-top:20px}
   <p class="err" id="w-err" role="alert" hidden></p>
   <button class="go">Записать комиссию</button>
   <button type="button" class="text" id="w-del" data-a="wdel">Удалить запись</button>
+</form></dialog>
+<dialog id="xd" aria-labelledby="xt"><form id="xf" novalidate autocomplete="off">
+  <div class="head"><h2 id="xt">Наличку скинули на карту</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <label for="x-sum" id="x-lab" style="margin-top:0"></label><input class="money" id="x-sum" inputmode="decimal" placeholder="0" maxlength="9">
+  <label for="x-got" id="x-lab2"></label><input id="x-got" inputmode="decimal" maxlength="9" placeholder="Столько же">
+  <p id="x-info" style="font-weight:600;margin-top:12px"></p>
+  <p class="lab">Заработок не изменится. В конце смены впиши наличные как в приложении такси, эта сумма вычтется сама.</p>
+  <p class="err" id="x-err" role="alert" hidden></p>
+  <button class="go">Записать</button>
+  <div id="x-list"></div>
 </form></dialog>
 <dialog id="rd" aria-labelledby="rt"><form id="rf" novalidate autocomplete="off">
   <div class="head"><h2 id="rt">Вахта</h2><button type="button" class="ico" data-a="close" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
