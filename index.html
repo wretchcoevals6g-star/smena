@@ -283,7 +283,7 @@ form .go,.in>.go{margin-top:20px}
   <div class="chips" id="e-svc"></div>
   <p class="lab" id="e-fee" style="margin-top:8px" hidden></p>
   <div class="chips" id="e-cats"></div>
-  <div id="e-frombox"><p class="lab">Какими деньгами</p><div class="chips" id="e-from"></div></div>
+  <div id="e-frombox"><p class="lab">Какими деньгами, можно несколько</p><div class="chips" id="e-from"></div><p class="lab" id="e-whylab" hidden>На что берёшь из банки</p><div class="chips" id="e-why" hidden></div><div id="e-parts" hidden></div></div>
   <label for="e-note">Заметка, если нужна</label><input id="e-note" maxlength="80">
   <label for="e-date">Дата</label><input id="e-date" type="date">
   <p class="err" id="e-err" role="alert" hidden></p>
@@ -370,13 +370,13 @@ form .go,.in>.go{margin-top:20px}
   <div id="c-carbox"><p class="lab" style="margin-top:0">Какая машина</p><div class="chips" id="c-cars" style="margin-bottom:16px"></div></div>
   <div id="c-fix"><p class="lab" style="margin-top:0">Что чинили или меняли</p><div class="chips" id="c-cats"></div><label for="c-part">Подробнее</label><input id="c-part" maxlength="60" placeholder="Колодки, диски, масло 5W-30"></div>
   <label for="c-sum" id="c-sumlab"></label><input class="money" id="c-sum" inputmode="decimal" placeholder="0" maxlength="10">
-  <div id="c-fuel"><div class="two" style="margin-top:0"><label>Цена литра, <span class="c"></span><input id="c-p" inputmode="decimal" placeholder="0" maxlength="7"></label><label>Литров<input id="c-l" inputmode="decimal" placeholder="0" maxlength="7"></label></div>
+  <div id="c-fuel"><div class="two" style="margin-top:0"><label>Литров<input id="c-l" inputmode="decimal" placeholder="0" maxlength="7"></label><label>Цена литра, <span class="c"></span><input id="c-p" inputmode="decimal" placeholder="0" maxlength="7"></label></div>
   <p class="lab">Бак</p><div class="chips" id="c-full"></div><p class="lab">Расход считается между двумя заправками до полного бака.</p></div>
   <label for="c-odo">Пробег на одометре, км</label><input id="c-odo" inputmode="numeric" maxlength="7">
   <div id="c-nextbox"><p class="lab">Напомнить о следующей замене. Можно по пробегу, по времени или вместе: сработает то, что раньше.</p><div class="two" style="margin-top:0"><label>Через км<input id="c-next" inputmode="numeric" maxlength="6" placeholder="10000"></label><label>Через месяцев<input id="c-nextm" inputmode="numeric" maxlength="3" placeholder="12"></label></div></div>
   <div id="c-placebox"><label for="c-place">СТО или комментарий</label><input id="c-place" maxlength="80"></div>
   <div id="c-paidbox"><p class="lab">Чем платишь</p><div class="chips" id="c-paid"></div></div>
-  <div id="c-frombox"><p class="lab">Какими деньгами</p><div class="chips" id="c-from"></div></div>
+  <div id="c-frombox"><p class="lab">Какими деньгами, можно несколько</p><div class="chips" id="c-from"></div><p class="lab" id="c-whylab" hidden>На что берёшь из банки</p><div class="chips" id="c-why" hidden></div><div id="c-parts" hidden></div></div>
   <label for="c-date">Дата</label><input id="c-date" type="date">
   <p class="err" id="c-err" role="alert" hidden></p>
   <button class="go">Сохранить</button>
